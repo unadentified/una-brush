@@ -1,0 +1,106 @@
+/**
+ ******************************************************************************
+ * @file    Messages.hpp
+ * @brief   The app's own message contract between the GUI process and the
+ *          service process.
+ *
+ * The GUI never reads the session file and never runs the timer: the service
+ * owns both and pushes a finished snapshot. That split keeps the GUI process
+ * simple enough to redraw on a 240x240 panel and puts the state machine that
+ * decides whether a session was recorded in one place the host tests can reach.
+ *
+ * The two GUI -> Service actions are the wearer's own presses. A short press is
+ * TAP; the screen derives a long press from the press/release pair (the SDK
+ * sends both, and Button.hpp says explicitly that a long press is not a code of
+ * its own), so the service is told which of the two happened rather than having
+ * to time anything itself.
+ *
+ * All messages ride the kernel's pool, hence the size ceiling. The static_assert
+ * turns "the message silently failed to allocate on the device" into a compile
+ * error.
+ ******************************************************************************
+ */
+
+#ifndef BRUSH_MESSAGES_HPP
+#define BRUSH_MESSAGES_HPP
+
+#include <cstdint>
+
+#include "SDK/Messages/MessageBase.hpp"
+#include "SDK/Messages/MessageTypes.hpp"
+
+#pragma pack(push, 4)
+
+namespace brush
+{
+namespace Message
+{
+
+// --- GUI -> Service ---
+constexpr SDK::MessageType::Type REQUEST_STATE = 0x00000001;  // "send me the current snapshot"
+constexpr SDK::MessageType::Type TAP           = 0x00000002;  // start / pause / resume
+constexpr SDK::MessageType::Type LONG_PRESS    = 0x00000003;  // end the session early
+
+// --- Service -> GUI ---
+constexpr SDK::MessageType::Type STATE = 0x00000010;
+
+enum StateFlags : uint8_t {
+    FLAG_ENDED_EARLY = 1 << 0,  // the session was ended before the two minutes were up
+    FLAG_DONE        = 1 << 1,  // the timer reached Done (full or early)
+};
+
+struct RequestState : public SDK::MessageBase
+{
+    RequestState() : SDK::MessageBase(REQUEST_STATE) {}
+};
+static_assert(sizeof(RequestState) <= 216, "RequestState exceeds the message pool");
+
+struct Tap : public SDK::MessageBase
+{
+    Tap() : SDK::MessageBase(TAP) {}
+};
+static_assert(sizeof(Tap) <= 216, "Tap exceeds the message pool");
+
+struct LongPress : public SDK::MessageBase
+{
+    LongPress() : SDK::MessageBase(LONG_PRESS) {}
+};
+static_assert(sizeof(LongPress) <= 216, "LongPress exceeds the message pool");
+
+/**
+ * @brief Everything the stub screen draws, pre-computed by the service.
+ *
+ * Numbers, not a clock: the screen never asks what time it is and never
+ * subtracts, so a slow or drifting watch clock cannot make two figures on the
+ * same screen disagree. The later faces card extends this struct; the stub only
+ * reads elapsedMs.
+ */
+struct State : public SDK::MessageBase
+{
+    uint8_t  timerState;     // brush::TimerState as a byte: 0 Idle, 1 Running, 2 Paused, 3 Done
+    uint8_t  quadrant;       // 0..3, the quadrant being brushed
+    uint8_t  quadrantsDone;  // 0..4, the finished ones
+    uint8_t  flags;          // StateFlags
+
+    uint32_t elapsedMs;      // paused time excluded
+    uint32_t remainingMs;    // to the end of the two minutes; 0 when Done
+
+    State()
+        : SDK::MessageBase(STATE)
+        , timerState(0)
+        , quadrant(0)
+        , quadrantsDone(0)
+        , flags(0)
+        , elapsedMs(0)
+        , remainingMs(0)
+    {
+    }
+};
+static_assert(sizeof(State) <= 216, "State exceeds the message pool");
+
+}  // namespace Message
+}  // namespace brush
+
+#pragma pack(pop)
+
+#endif  // BRUSH_MESSAGES_HPP
