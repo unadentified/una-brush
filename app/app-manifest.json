@@ -1,0 +1,24 @@
+{
+  "manifest_version": 1,
+  "type": [
+    "utility"
+  ],
+  "name": "Brush",
+  "icon": "icon.png",
+  "previews": "previews/",
+  "binary": "BrushLVGL_0.1.0.uapp",
+  "appVersion": "0.1.0",
+  "minKernelVersion": "1.4.0",
+  "requiredHardware": [],
+  "description": "A two-minute toothbrushing timer: four 30-second quadrants, a buzz when it is time to move on, and a record of each session. It times your brushing; it does not sense the brush, so it makes no claim to detect technique or coverage.",
+  "stravaExport": false,
+  "id": "3AC5C409E55DB248",
+  "supportsLaps": false,
+  "supportsDistance": false,
+  "supportsTrack": false,
+  "supportsHeartbeat": false,
+  "supportsElevation": false,
+  "supportsStep": false,
+  "supportsSpeed": "none",
+  "customMeasures": []
+}

@@ -1,0 +1,24 @@
+# Build outputs
+build/
+build-arm*/
+app/Output/
+Output/
+*.uapp
+app/Tests/Host/build*/
+
+# Simulator artefacts (later cards; ignored from the start so a run cannot
+# accidentally be committed)
+.sim-out/
+.sim-fs/
+.sim-*/
+simfs/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
