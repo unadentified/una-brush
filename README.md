@@ -14,4 +14,10 @@ honestly offer — see the brief.
 
 ## Status
 
-Brief written, implementation not started.
+The engine is built and tested on the host: the timer state machine, the session
+record and its JSONL store, the streak arithmetic and the CSV writer. The four
+faces, the simulator runs and the release are the cards after this one.
+
+- `bash tools/test-all.sh` — the four host suites (no SDK needed)
+- `UNA_SDK=/path/to/una-sdk bash tools/build-all.sh` — the arm `.uapp`, written to
+  `app/Output/`
