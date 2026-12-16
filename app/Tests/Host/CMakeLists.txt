@@ -17,3 +17,7 @@ set(LIBS_SOURCES ${CMAKE_CURRENT_LIST_DIR}/../../Software/Libs/Sources)
 add_executable(timer_test timer_test.cpp
     ${LIBS_SOURCES}/BrushTimer.cpp)
 target_include_directories(timer_test PRIVATE ${TEST_INCLUDE_DIRS})
+
+add_executable(session_test session_test.cpp
+    ${LIBS_SOURCES}/Session.cpp)
+target_include_directories(session_test PRIVATE ${TEST_INCLUDE_DIRS})

@@ -31,6 +31,11 @@ Service::Service(SDK::Kernel& kernel)
     : mKernel(kernel)
     , mTime(kernel.sys)
     , mTick(kTickMs)
+    , mTimer()
+    , mFile(kernel.fs)
+    , mStore(mFile)
+    , mStartedAt(0)
+    , mRecorded(false)
     , mGUIStarted(false)
 {
     // A monotonic now: an RTC correction while the app runs cannot make the
@@ -80,13 +85,24 @@ void Service::onTap()
 
     switch (mTimer.state())
     {
-        case brush::TimerState::Idle:    mTimer.start(now);  break;
+        case brush::TimerState::Idle:
+            mTimer.start(now);
+            mStartedAt = static_cast<uint64_t>(mTime.getExpectedUTC());
+            mRecorded  = false;
+            break;
+
         case brush::TimerState::Running: mTimer.pause(now);  break;
         case brush::TimerState::Paused:  mTimer.resume(now); break;
+
         // A finished session is cleared by the next press, so the wearer can
         // start another one without leaving the face.
-        case brush::TimerState::Done:    mTimer.reset();     break;
-        default:                                             break;
+        case brush::TimerState::Done:
+            mTimer.reset();
+            mRecorded = false;
+            break;
+
+        default:
+            break;
     }
 
     pushState();
@@ -95,7 +111,40 @@ void Service::onTap()
 void Service::onLongPress()
 {
     mTimer.endEarly(nowMs());
+    if (mTimer.isDone())
+    {
+        recordSession();
+    }
     pushState();
+}
+
+void Service::recordSession()
+{
+    if (mRecorded)
+    {
+        return;
+    }
+
+    brush::SessionRecord rec;
+    rec.startedAt     = mStartedAt;
+    rec.elapsedSec    = static_cast<uint16_t>(mTimer.elapsedMs() / 1000u);
+    rec.quadrantsDone = mTimer.quadrantsDone();
+    rec.endedEarly    = mTimer.endedEarly();
+
+    // One attempt, not a retry loop: a file that will not write will not start
+    // writing on the next tick, and the wearer should not see the count stall.
+    mRecorded = true;
+
+    if (!mStore.append(rec))
+    {
+        LOG_WARNING("could not write the session to %s\n", brush::kSessionsPath);
+        return;
+    }
+
+    LOG_INFO("session: %u s, %u quadrants, %s\n",
+             static_cast<unsigned>(rec.elapsedSec),
+             static_cast<unsigned>(rec.quadrantsDone),
+             rec.endedEarly ? "ended early" : "full");
 }
 
 void Service::run()
@@ -149,6 +198,10 @@ void Service::run()
         if (mGUIStarted && mTick.tick())
         {
             mTimer.tick(nowMs());
+            if (mTimer.isDone())
+            {
+                recordSession();
+            }
             pushState();
         }
     }

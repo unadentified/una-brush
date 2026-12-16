@@ -11,6 +11,7 @@
 #include "TestHarness.hpp"
 
 #include "BrushTimer.hpp"
+#include "Session.hpp"
 
 using brush::BrushTimer;
 using brush::TimerState;
@@ -268,4 +269,24 @@ TEST(timer, quadrant_name_out_of_range_is_empty_never_null)
 {
     EXPECT_STR_EQ(BrushTimer::quadrantName(4), "");
     EXPECT_STR_EQ(BrushTimer::quadrantName(200), "");
+}
+
+TEST(timer, early_end_feeds_the_record_the_same_quadrants)
+{
+    // The session record is built straight from the timer's own counters, so the
+    // two cannot disagree about how far the wearer got.
+    BrushTimer t;
+    t.start(0);
+    t.tick(105000);
+    t.endEarly(105000);
+
+    brush::SessionRecord r;
+    r.startedAt     = 1700000000ull;
+    r.elapsedSec    = static_cast<uint16_t>(t.elapsedMs() / 1000u);
+    r.quadrantsDone = t.quadrantsDone();
+    r.endedEarly    = t.endedEarly();
+
+    EXPECT_EQ(r.quadrantsDone, 3);
+    EXPECT_TRUE(r.endedEarly);
+    EXPECT_EQ(r.elapsedSec, 105);
 }

@@ -21,6 +21,8 @@
 
 #include "BrushTimer.hpp"
 #include "Messages.hpp"
+#include "Session.hpp"
+#include "SessionFileDevice.hpp"
 
 class Service
 {
@@ -44,6 +46,10 @@ private:
     /// A long press: end the session early.
     void onLongPress();
 
+    /// Write the one line that records the session that just finished. Once per
+    /// session: the tick keeps calling this until the timer is cleared.
+    void recordSession();
+
     /// Milliseconds on the monotonic kernel clock the timer is driven by.
     uint64_t nowMs();
 
@@ -51,7 +57,12 @@ private:
     SDK::Metric::MonotonicTime<SDK::Interface::ISystem> mTime;
     SDK::Timer                                         mTick;
 
-    brush::BrushTimer mTimer;
+    brush::BrushTimer      mTimer;
+    brush::SessionFileDevice mFile;
+    brush::SessionStore    mStore;
+
+    uint64_t mStartedAt;   ///< epoch seconds the current session began at
+    bool     mRecorded;    ///< the finished session has been written
 
     bool mGUIStarted;
 };
