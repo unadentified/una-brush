@@ -54,7 +54,48 @@ void Service::pushState()
         return;
     }
 
+    brush::Message::State& s = *msg;
+    s.timerState    = static_cast<uint8_t>(mTimer.state());
+    s.quadrant      = mTimer.quadrantIndex();
+    s.quadrantsDone = mTimer.quadrantsDone();
+    s.elapsedMs     = mTimer.elapsedMs();
+    s.remainingMs   = mTimer.remainingMs();
+
+    s.flags = 0;
+    if (mTimer.isDone())
+    {
+        s.flags |= brush::Message::FLAG_DONE;
+    }
+    if (mTimer.endedEarly())
+    {
+        s.flags |= brush::Message::FLAG_ENDED_EARLY;
+    }
+
     msg.send();
+}
+
+void Service::onTap()
+{
+    const uint64_t now = nowMs();
+
+    switch (mTimer.state())
+    {
+        case brush::TimerState::Idle:    mTimer.start(now);  break;
+        case brush::TimerState::Running: mTimer.pause(now);  break;
+        case brush::TimerState::Paused:  mTimer.resume(now); break;
+        // A finished session is cleared by the next press, so the wearer can
+        // start another one without leaving the face.
+        case brush::TimerState::Done:    mTimer.reset();     break;
+        default:                                             break;
+    }
+
+    pushState();
+}
+
+void Service::onLongPress()
+{
+    mTimer.endEarly(nowMs());
+    pushState();
 }
 
 void Service::run()
@@ -88,6 +129,14 @@ void Service::run()
                     pushState();
                     break;
 
+                case brush::Message::TAP:
+                    onTap();
+                    break;
+
+                case brush::Message::LONG_PRESS:
+                    onLongPress();
+                    break;
+
                 default:
                     break;
             }
@@ -99,6 +148,7 @@ void Service::run()
         // not a sleep, so this loops about once a second and the tick still fires.
         if (mGUIStarted && mTick.tick())
         {
+            mTimer.tick(nowMs());
             pushState();
         }
     }

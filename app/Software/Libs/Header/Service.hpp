@@ -19,6 +19,7 @@
 #include "SDK/Metrics/MonotonicTime.hpp"
 #include "SDK/Timer/Timer.hpp"
 
+#include "BrushTimer.hpp"
 #include "Messages.hpp"
 
 class Service
@@ -37,12 +38,20 @@ private:
     /// Send the current snapshot to the GUI.
     void pushState();
 
+    /// A short press: start, pause, resume - or clear a finished session.
+    void onTap();
+
+    /// A long press: end the session early.
+    void onLongPress();
+
     /// Milliseconds on the monotonic kernel clock the timer is driven by.
     uint64_t nowMs();
 
     SDK::Kernel&                                       mKernel;
     SDK::Metric::MonotonicTime<SDK::Interface::ISystem> mTime;
     SDK::Timer                                         mTick;
+
+    brush::BrushTimer mTimer;
 
     bool mGUIStarted;
 };
