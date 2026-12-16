@@ -3,7 +3,8 @@ name: release
 # Everything about *building* a UNA app lives in una-app-workflows: the container, the
 # off-PATH toolchain, the LVGL submodule, the packer's Python dependencies, the stale apt
 # lists. This file keeps what is specific to this repository - its tests, its artifact
-# names - and the policy that only a tag publishes anything.
+# names - and the policy that a tag produces a release, while main publishes an
+# overwritable `build-from-main` prerelease for testing.
 
 on:
   push:
