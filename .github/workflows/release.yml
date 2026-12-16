@@ -28,14 +28,15 @@ jobs:
         sudo apt-get install -y --no-install-recommends cmake g++
         bash tools/test-all.sh
       # On a plain runner: sudo for apt, and a simulator would need SDL before it can
-      # build. This card ships no simulator script, so that step is skipped rather than
-      # failing the job; the faces/simulator card adds tools/sim-test.sh and it starts
-      # running here with no edit to this file.
+      # build. This card ships no simulator script, so the step is skipped when the file
+      # is absent; the faces/simulator card adds tools/sim-test.sh and it starts running
+      # here with no edit to this file. When it does exist its verdict is the job's: a
+      # failing simulator fails this step, it is not swallowed.
       build_command: |
         sudo apt-get update
         sudo apt-get install -y --no-install-recommends ninja-build libsdl2-dev
         bash tools/build-all.sh
-        [ -f tools/sim-test.sh ] && bash tools/sim-test.sh || true
+        if [ -f tools/sim-test.sh ]; then bash tools/sim-test.sh; fi
       artifact_paths: |
         app/Output/*.uapp
 
