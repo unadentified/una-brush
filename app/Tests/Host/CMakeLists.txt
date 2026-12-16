@@ -21,3 +21,8 @@ target_include_directories(timer_test PRIVATE ${TEST_INCLUDE_DIRS})
 add_executable(session_test session_test.cpp
     ${LIBS_SOURCES}/Session.cpp)
 target_include_directories(session_test PRIVATE ${TEST_INCLUDE_DIRS})
+
+add_executable(streak_test streak_test.cpp
+    ${LIBS_SOURCES}/Session.cpp
+    ${LIBS_SOURCES}/Streak.cpp)
+target_include_directories(streak_test PRIVATE ${TEST_INCLUDE_DIRS})
