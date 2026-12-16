@@ -26,3 +26,9 @@ add_executable(streak_test streak_test.cpp
     ${LIBS_SOURCES}/Session.cpp
     ${LIBS_SOURCES}/Streak.cpp)
 target_include_directories(streak_test PRIVATE ${TEST_INCLUDE_DIRS})
+
+add_executable(csv_test csv_test.cpp
+    ${LIBS_SOURCES}/Session.cpp
+    ${LIBS_SOURCES}/Streak.cpp
+    ${LIBS_SOURCES}/Csv.cpp)
+target_include_directories(csv_test PRIVATE ${TEST_INCLUDE_DIRS})
