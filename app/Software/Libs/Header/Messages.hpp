@@ -133,6 +133,15 @@ struct State : public SDK::MessageBase
      */
     uint8_t  weekdayToday;
 
+    /**
+     * @brief The get-ready count still to run, in ms; 0 unless timerState is Prep.
+     *
+     * Appended rather than placed beside remainingMs so every field a screen
+     * that predates it reads keeps its offset: the struct is copied to the GUI
+     * as bytes.
+     */
+    uint16_t prepRemainingMs;
+
     State()
         : SDK::MessageBase(STATE)
         , timerState(0)
@@ -151,6 +160,7 @@ struct State : public SDK::MessageBase
         , exportFail(EXPORT_FAIL_NONE)
         , exportRows(0)
         , weekdayToday(0)
+        , prepRemainingMs(0)
     {
     }
 };

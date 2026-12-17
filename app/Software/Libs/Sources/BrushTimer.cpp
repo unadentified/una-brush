@@ -35,34 +35,38 @@ void BrushTimer::fold(uint64_t nowMs)
     }
 }
 
-void BrushTimer::start(uint64_t nowMs)
+void BrushTimer::start(uint64_t nowMs, uint32_t prepMs)
 {
     if (mState != TimerState::Idle)
     {
         return;
     }
 
-    mState      = TimerState::Running;
+    // With no get-ready count the machine begins where it used to: Running at
+    // nowMs. With one it begins in Prep, and tick() is what moves it on, so the
+    // timer needs no clock of its own for this either.
+    mState      = (prepMs == 0u) ? TimerState::Running : TimerState::Prep;
     mLastMs     = nowMs;
     mElapsedMs  = 0;
+    mPrepLeftMs = prepMs;
     mEndedEarly = false;
 }
 
 void BrushTimer::pause(uint64_t nowMs)
 {
-    if (mState != TimerState::Running)
+    if (mState != TimerState::Running && mState != TimerState::Prep)
     {
         return;
     }
 
     // Fold first: the boundary instant counts, so pausing at 45.0 s keeps 45.0 s
-    // rather than whatever the last tick saw.
+    // rather than whatever the last tick saw. In Prep there is nothing to fold.
     fold(nowMs);
 
-    if (mState == TimerState::Running)
-    {
-        mState = TimerState::Paused;
-    }
+    // Pausing during the get-ready count abandons the rest of it rather than
+    // freezing it: resume() goes straight to Running (see the header).
+    mPrepLeftMs = 0;
+    mState      = TimerState::Paused;
 }
 
 void BrushTimer::resume(uint64_t nowMs)
@@ -80,12 +84,38 @@ void BrushTimer::resume(uint64_t nowMs)
 
 void BrushTimer::tick(uint64_t nowMs)
 {
+    if (mState == TimerState::Prep)
+    {
+        if (nowMs >= mLastMs)
+        {
+            const uint64_t spent = nowMs - mLastMs;
+            if (spent >= mPrepLeftMs)
+            {
+                // The instant the count ended is where brushing begins, so the
+                // overshoot inside this tick is brushing time, not prep.
+                mLastMs     = mLastMs + mPrepLeftMs;
+                mPrepLeftMs = 0;
+                mState      = TimerState::Running;
+            }
+            else
+            {
+                mPrepLeftMs -= static_cast<uint32_t>(spent);
+                mLastMs      = nowMs;
+            }
+        }
+        if (mState != TimerState::Running)
+        {
+            return;
+        }
+    }
+
     fold(nowMs);
 }
 
 void BrushTimer::endEarly(uint64_t nowMs)
 {
-    if (mState != TimerState::Running && mState != TimerState::Paused)
+    if (mState != TimerState::Running && mState != TimerState::Paused &&
+        mState != TimerState::Prep)
     {
         return;
     }
@@ -93,7 +123,22 @@ void BrushTimer::endEarly(uint64_t nowMs)
     fold(nowMs);
 
     mState      = TimerState::Done;
+    mPrepLeftMs = 0;
     mEndedEarly = true;
+}
+
+uint32_t BrushTimer::prepRemainingMs(uint64_t nowMs) const noexcept
+{
+    if (mState != TimerState::Prep)
+    {
+        return 0u;
+    }
+    if (nowMs <= mLastMs)
+    {
+        return mPrepLeftMs;
+    }
+    const uint64_t spent = nowMs - mLastMs;
+    return (spent >= mPrepLeftMs) ? 0u : (mPrepLeftMs - static_cast<uint32_t>(spent));
 }
 
 void BrushTimer::reset()
@@ -101,6 +146,7 @@ void BrushTimer::reset()
     mState      = TimerState::Idle;
     mLastMs     = 0;
     mElapsedMs  = 0;
+    mPrepLeftMs = 0;
     mEndedEarly = false;
 }
 

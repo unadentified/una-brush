@@ -217,6 +217,11 @@ void Service::pushState()
     const uint32_t today = brush::localDayIndex(now, localOffsetMinutes());
     s.weekdayToday = static_cast<uint8_t>((today + 3u) % 7u);
 
+    // The three-second get-ready count travels as a figure, not as a deadline:
+    // the GUI has no clock (see State::prepRemainingMs).
+    const uint32_t prep = mTimer.prepRemainingMs(now);
+    s.prepRemainingMs = static_cast<uint16_t>(prep > 0xFFFFu ? 0xFFFFu : prep);
+
     msg.send();
 }
 
@@ -248,8 +253,8 @@ void Service::notifyQuadrant(uint8_t quadrant)
 
 /// Hold the glass lit for the whole session. A two-minute timer that dims after
 /// five seconds is a timer you cannot glance at while brushing, which is the only
-/// moment it matters. Brightness is left at the kernel's own maximum.
-void Service::holdBacklight(bool on)
+/// moment it matters.
+void Service::holdBacklight(bool on, uint8_t brightness)
 {
     auto* msg = mKernel.comm.allocateMessage<SDK::Message::RequestBacklightSet>();
     if (msg == nullptr)
@@ -258,12 +263,19 @@ void Service::holdBacklight(bool on)
         return;
     }
 
-    msg->brightness       = 100u;
+    msg->brightness       = on ? brightness : 100u;
     msg->autoOffTimeoutMs = on ? 0u : kBacklightAutoOffMs;
     mKernel.comm.sendMessage(msg);
     mKernel.comm.releaseMessage(msg);
 
-    LOG_INFO("backlight: %s\n", on ? "held on" : "auto-off");
+    if (on)
+    {
+        LOG_INFO("backlight: held on at %u\n", static_cast<unsigned>(brightness));
+    }
+    else
+    {
+        LOG_INFO("backlight: auto-off\n");
+    }
 }
 
 void Service::notifyDone()
@@ -302,6 +314,24 @@ void Service::notifyDone()
     mKernel.comm.releaseMessage(msg);
 
     LOG_INFO("buzzer: end\n");
+
+    // And a longer vibration than a quadrant change: the wrist is the part that
+    // is not looking at the glass, and a two-minute session deserves an end that
+    // can be felt from the other side of the room.
+    auto* vib = mKernel.comm.allocateMessage<SDK::Message::RequestVibroPlay>();
+    if (vib == nullptr)
+    {
+        LOG_WARNING("message pool exhausted; end vibration not sent\n");
+        return;
+    }
+    vib->notesCount      = 1u;
+    vib->notes[0].effect = static_cast<uint8_t>(
+        SDK::Message::RequestVibroPlay::Effect::ALERT_750MS_100);
+    vib->notes[0].pause  = 0u;
+    mKernel.comm.sendMessage(vib);
+    mKernel.comm.releaseMessage(vib);
+
+    LOG_INFO("haptic: end\n");
 }
 
 void Service::onTap()
@@ -318,7 +348,10 @@ void Service::onTap()
             // already is: no vibration for it, and a fresh end-of-session beep.
             mLastQuadrant = 0u;
             mEndNotified  = false;
-            holdBacklight(true);
+            // Dimmer than the maximum: see holdBacklight. The count and the
+            // countdown are both in the biggest type on the glass, so 60 % is
+            // legible from the doorway without being a lamp in the face.
+            holdBacklight(true, 60u);
             break;
 
         case brush::TimerState::Running:
@@ -329,7 +362,7 @@ void Service::onTap()
 
         case brush::TimerState::Paused:
             mTimer.resume(now);
-            holdBacklight(true);
+            holdBacklight(true, 60u);
             break;
 
         // A finished session is cleared by the next press, so the wearer can
@@ -365,6 +398,16 @@ void Service::recordSession()
 {
     if (mRecorded)
     {
+        return;
+    }
+
+    // BACK during the get-ready count is a second thought, not a session: with
+    // nothing brushed the row would still tick today's half-day and extend the
+    // streak, so a mis-press would edit the wearer's history. Record nothing.
+    if (mTimer.elapsedMs() == 0u)
+    {
+        mRecorded = true;
+        LOG_INFO("session: nothing brushed; not recorded\n");
         return;
     }
 
