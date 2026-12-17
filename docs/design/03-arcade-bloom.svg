@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"
+     viewBox="0 0 240 240">
+  <rect width="240" height="240" fill="#000000"/>
+
+  <!-- Sculpted cabinet -->
+  <path d="M78 38
+           Q120 20 162 38
+           L178 54
+           Q186 62 186 75
+           V81
+           H54V75
+           Q54 62 62 54Z"
+        fill="#400040"/>
+
+  <!-- Stepped marquee corners -->
+  <g fill="none" stroke="#8000C0" stroke-width="3"
+     stroke-linejoin="round">
+    <path d="M62 68V56H73V46H85"/>
+    <path d="M178 68V56H167V46H155"/>
+  </g>
+  <g fill="#C080C0">
+    <rect x="80" y="35" width="5" height="5" rx="1"/>
+    <rect x="155" y="35" width="5" height="5" rx="1"/>
+  </g>
+
+  <g font-family="Poppins, sans-serif" text-anchor="middle">
+    <text x="120" y="48" font-size="14" font-weight="600"
+          fill="#C0C0C0">2 / 4</text>
+    <text x="120" y="72" font-size="18" font-weight="600"
+          fill="#C080C0">Upper right</text>
+
+    <!-- Dimensional sign lettering -->
+    <text x="123" y="139" font-size="72" font-weight="700"
+          letter-spacing="-2" fill="#400040">1:47</text>
+    <text x="122" y="136" font-size="72" font-weight="700"
+          letter-spacing="-2" fill="#8000C0">1:47</text>
+    <text x="119" y="131" font-size="72" font-weight="700"
+          letter-spacing="-2" fill="#C0C0C0">1:47</text>
+  </g>
+
+  <!-- Recessed four-key deck -->
+  <rect x="47" y="147" width="146" height="34" rx="12"
+        fill="#400040"/>
+  <rect x="51" y="150" width="138" height="27" rx="9"
+        fill="#000000"/>
+
+  <!-- 1: sunk, completed -->
+  <rect x="54" y="154" width="29" height="20" rx="6"
+        fill="#800040"/>
+  <path d="M62 163L67 168L76 159"
+        fill="none" stroke="#C080C0" stroke-width="3"
+        stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- 2: proud, active -->
+  <rect x="87" y="149" width="31" height="27" rx="7"
+        fill="#800040"/>
+  <rect x="87" y="143" width="31" height="27" rx="7"
+        fill="#C00080"/>
+  <path d="M93 145H112"
+        stroke="#C080C0" stroke-width="3"
+        stroke-linecap="round"/>
+  <path d="M97 160L102.5 154L108 160"
+        fill="none" stroke="#C0C0C0" stroke-width="3"
+        stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- 3 and 4: empty wells -->
+  <g fill="#000000" stroke="#8000C0" stroke-width="2">
+    <rect x="123" y="152" width="28" height="22" rx="6"/>
+    <rect x="157" y="152" width="28" height="22" rx="6"/>
+  </g>
+  <g fill="#400040">
+    <circle cx="137" cy="163" r="3"/>
+    <circle cx="171" cy="163" r="3"/>
+  </g>
+
+  <!-- Hardware action -->
+  <g fill="#C080C0">
+    <rect x="79" y="190" width="4" height="13" rx="1"/>
+    <rect x="86" y="190" width="4" height="13" rx="1"/>
+  </g>
+  <text x="133" y="202" font-family="Poppins, sans-serif"
+        font-size="14" font-weight="500" text-anchor="middle"
+        fill="#C0C0C0">R1 pause</text>
+</svg>

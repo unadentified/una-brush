@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"
+     viewBox="0 0 240 240">
+  <defs>
+    <clipPath id="sb-dial">
+      <circle cx="120" cy="120" r="95"/>
+    </clipPath>
+  </defs>
+
+  <rect width="240" height="240" fill="#000000"/>
+
+  <g clip-path="url(#sb-dial)">
+    <!-- Enamel housing -->
+    <circle cx="120" cy="120" r="95" fill="#400000"/>
+    <rect x="25" y="25" width="190" height="45"
+          fill="#C08000"/>
+
+    <!-- Crown cutout -->
+    <rect x="80" y="26" width="80" height="31" rx="10"
+          fill="#800000"/>
+    <rect x="80" y="23" width="80" height="30" rx="10"
+          fill="#000000"/>
+
+    <!-- Deep plate construction -->
+    <rect x="22" y="65" width="196" height="108" rx="15"
+          fill="#800000"/>
+    <rect x="22" y="60" width="196" height="107" rx="15"
+          fill="#C04000"/>
+    <rect x="22" y="56" width="196" height="105" rx="15"
+          fill="#C08000"/>
+    <rect x="22" y="55" width="196" height="101" rx="15"
+          fill="#C0C000"/>
+
+    <!-- Upper glint -->
+    <path d="M46 57H194" stroke="#C0C080"
+          stroke-width="4" stroke-linecap="round"/>
+
+    <!-- Mechanical edge detail -->
+    <g fill="#C04000">
+      <rect x="30" y="94" width="6" height="23" rx="3"/>
+      <rect x="204" y="94" width="6" height="23" rx="3"/>
+    </g>
+
+    <!-- Dark lower housing -->
+    <path d="M42 174H198V218H42Z" fill="#000000"/>
+  </g>
+
+  <g font-family="Poppins, sans-serif" text-anchor="middle">
+    <text x="120" y="46" font-size="14" font-weight="600"
+          fill="#C0C080">02 / 04</text>
+
+    <text x="120" y="81" font-size="18" font-weight="600"
+          fill="#400000">Upper right</text>
+
+    <!-- Reverse-contrast hero type -->
+    <text x="120" y="145" font-size="72" font-weight="700"
+          letter-spacing="-2" fill="#000000">1:47</text>
+
+    <!-- Action engraved into the lower housing -->
+    <rect x="76" y="182" width="5" height="15" rx="1"
+          fill="#C08000"/>
+    <rect x="85" y="182" width="5" height="15" rx="1"
+          fill="#C08000"/>
+    <text x="133" y="196" font-size="14" font-weight="500"
+          fill="#C0C080">R1 pause</text>
+  </g>
+</svg>
