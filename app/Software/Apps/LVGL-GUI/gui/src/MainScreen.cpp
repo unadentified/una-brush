@@ -59,36 +59,29 @@ constexpr int32_t kCy = 120;
 // --- The Timer ring --------------------------------------------------------
 /// Centre-line radius of the ring and its stroke width. The stroke's inner edge
 /// is at 100 - 3 = 97, which is why every text bound below uses radius 96.
+constexpr int32_t kRingRadius = 100;
+constexpr int32_t kRingWidth  = 6;
 
 /// The arc each quadrant owns, in TouchGFX degrees (0 = 12 o'clock, clockwise).
 /// Upper left, upper right, lower left, lower right - the brief's q0..q3, whose
 /// order is not the ring's clockwise order past q1.
+constexpr int32_t kArcStart[4] = {270, 0, 180, 90};
 
-// --- Arcade Bloom's palette ------------------------------------------------
-/// Taken from docs/design/03-arcade-bloom.svg, which the wearer preferred for its
-/// type and keys. Every value is in the panel's cube: red, green and blue each one
-/// of 00/40/80/C0.
-constexpr uint32_t kCabPlum  = 0x400040;   ///< the cabinet, and the numeral's back face
-constexpr uint32_t kViolet   = 0x8000C0;   ///< marquee lines, the numeral's middle face
-constexpr uint32_t kPink     = 0xC080C0;   ///< the name, the rivets, a completed tick
-constexpr uint32_t kHotPink  = 0xC00080;   ///< the key under the brush
-constexpr uint32_t kMulberry = 0x800040;   ///< a key already brushed
-constexpr uint32_t kInk      = 0xC0C0C0;   ///< the countdown, the action word
-constexpr uint32_t kMist     = 0xC080C0;   ///< secondary: names, streak
+// --- Deep Current's palette ------------------------------------------------
+/// The direction: a recessed instrument dial whose ring is the countdown. Depth
+/// is made from two navy steps, not a gradient, because the panel quantises to a
+/// 4x4x4 cube and a gradient would band into stripes that look like a fault.
+constexpr uint32_t kDialNavy = 0x000040;   ///< plate behind the dial
+constexpr uint32_t kDialEdge = 0x004040;   ///< the plate's rim, and the spent ring
+constexpr uint32_t kInk      = 0x00C0C0;   ///< live, complete, cyan
+constexpr uint32_t kMist     = 0x80C0C0;   ///< secondary ink, a paler cyan
 
-/// The cabinet head: LVGL has rectangles, circles and lines, so the mockup's
-/// curved silhouette becomes a plate with two stepped corner lines and rivets.
-constexpr int32_t kCabX = 54, kCabY = 42, kCabW = 132, kCabH = 40, kCabR = 18;
-
-/// The recessed four-key deck: outer slot, black well, four keys on a 33 px pitch.
-constexpr int32_t kDeckX = 47, kDeckY = 147, kDeckW = 146, kDeckH = 34, kDeckR = 12;
-constexpr int32_t kWellX = 55, kWellY = 152, kWellW = 30, kWellH = 22, kWellPitch = 33;
-constexpr int32_t kWellUp = 6;             ///< how far the live key stands proud
-
-/// The countdown's three faces are 5 px and 8 px apart, as drawn.
-constexpr int32_t kCountY  = 84;
-constexpr int32_t kMidDX   = 3, kMidDY = 5;
-constexpr int32_t kBackDX  = 4, kBackDY = 8;
+/// Twelve graduations, every 30 degrees, drawn in the 5 px between the dial face
+/// (r86) and the plate's edge (r91). {x1, y1, x2, y2}, absolute on the glass.
+constexpr int16_t kTickSeg[12][4] = {
+    {120, 34, 120, 29}, {163, 46, 166, 41}, {194, 77, 199, 74}, {206, 120, 211, 120},
+    {194, 163, 199, 165}, {163, 194, 166, 199}, {120, 206, 120, 211}, {77, 194, 74, 199},
+    {46, 163, 41, 166}, {34, 120, 29, 120}, {46, 77, 41, 74}, {77, 46, 74, 41}};
 
 // --- The face pager --------------------------------------------------------
 /// Four dots across the top say how many faces there are and which one is in
@@ -373,102 +366,76 @@ void MainScreen::buildPager()
 
 void MainScreen::buildTimer()
 {
-    // Cabinet first: it is the back plate of the face.
-    mCabinet = Draw::box(mRoot, kCabX, kCabY, kCabW, kCabH, kCabPlum, kCabR);
+    // The dial is built first so it is behind the ring: a navy plate with a
+    // black face sunk into it, and a graduation every 30 degrees on the rim.
+    mDialPlate = Draw::box(mRoot, kCx - 95, kCy - 95, 190, 190, kDialNavy,
+                           LV_RADIUS_CIRCLE);
+    mDialFace  = Draw::box(mRoot, kCx - 86, kCy - 86, 172, 172, Col::BLACK,
+                           LV_RADIUS_CIRCLE);
 
-    // The stepped marquee corners, drawn as two five-point lines because the
-    // mockup's profile is a path and LVGL has no path primitive.
-    static lv_point_precise_t marqueePts[2][5];
-    const int16_t marquee[2][10] = {
-        {62, 68, 62, 56, 73, 56, 73, 46, 85, 46},
-        {178, 68, 178, 56, 167, 56, 167, 46, 155, 46}};
-    for (uint8_t i = 0; i < 2; ++i)
+    // lv_line keeps the pointer it is given, so the points live as long as the
+    // screen does; twelve segments are all this face will ever need.
+    static lv_point_precise_t tickPts[12][2];
+    for (uint8_t i = 0; i < 12; ++i)
     {
-        for (uint8_t p = 0; p < 5; ++p)
-        {
-            marqueePts[i][p] = {marquee[i][2 * p], marquee[i][2 * p + 1]};
-        }
-        mMarquee[i] = lv_line_create(mRoot);
-        lv_line_set_points(mMarquee[i], marqueePts[i], 5);
-        lv_obj_set_style_line_width(mMarquee[i], 3, LV_PART_MAIN);
-        lv_obj_set_style_line_color(mMarquee[i], Draw::rgb(kViolet), LV_PART_MAIN);
-        lv_obj_set_pos(mMarquee[i], 0, 0);
+        tickPts[i][0] = {kTickSeg[i][0], kTickSeg[i][1]};
+        tickPts[i][1] = {kTickSeg[i][2], kTickSeg[i][3]};
+        mTick[i] = lv_line_create(mRoot);
+        lv_line_set_points(mTick[i], tickPts[i], 2);
+        lv_obj_set_style_line_width(mTick[i], 2, LV_PART_MAIN);
+        lv_obj_set_style_line_color(mTick[i], Draw::rgb(Col::TEAL), LV_PART_MAIN);
+        lv_obj_set_pos(mTick[i], 0, 0);
     }
 
-    // The two rivets on the marquee.
-    mMarqueeDot[0] = Draw::box(mRoot, 80, 48, 5, 5, kPink, 1);
-    mMarqueeDot[1] = Draw::box(mRoot, 155, 48, 5, 5, kPink, 1);
-
-    mQuadrantName = Draw::label(mRoot, &brush_18, "Brush", kNameX, 55, kNameW,
-                                LV_TEXT_ALIGN_CENTER, kPink);
-
-    // The countdown: three faces of one string, 5 px and 8 px apart, in three
-    // tones of the same hue. That is the whole extrusion - the panel has no
-    // gradients, so depth is repetition with an offset, not a shadow effect.
-    mDigitsShadow = Draw::label(mRoot, &brush_time_72, "2:00", kCountX + kBackDX,
-                                kCountY + kBackDY, kCountW, LV_TEXT_ALIGN_CENTER,
-                                kCabPlum);
-    mDigitsMid = Draw::label(mRoot, &brush_time_72, "2:00", kCountX + kMidDX,
-                             kCountY + kMidDY, kCountW, LV_TEXT_ALIGN_CENTER,
-                             kViolet);
-    mCountdown = Draw::label(mRoot, &brush_time_72, "2:00", kCountX, kCountY,
-                             kCountW, LV_TEXT_ALIGN_CENTER, kInk);
-
-    // The deck: a slot with a black well inside it, then one key per quadrant.
-    mDeckOuter = Draw::box(mRoot, kDeckX, kDeckY, kDeckW, kDeckH, kCabPlum, kDeckR);
-    mDeckInner = Draw::box(mRoot, kDeckX + 4, kDeckY + 3, kDeckW - 8, kDeckH - 7,
-                           Col::BLACK, 9);
-
-    static lv_point_precise_t checkPts[4][3];
-    static lv_point_precise_t arrowPts[4][3];
+    // The dim track: four quadrant arcs, square-ended so they meet exactly and
+    // read as one ring.
     for (uint8_t k = 0; k < 4; ++k)
     {
-        const int32_t x = kWellX + k * kWellPitch;
-
-        mKeyFace[k] = Draw::box(mRoot, x, kWellY, kWellW, kWellH, Col::BLACK, 6);
-        lv_obj_set_style_border_width(mKeyFace[k], 2, LV_PART_MAIN);
-        lv_obj_set_style_border_color(mKeyFace[k], Draw::rgb(kViolet), LV_PART_MAIN);
-
-        // A completed key carries a tick, the live one a caret, an empty one a
-        // dead lamp: three shapes, so the deck is readable without its colours.
-        checkPts[k][0] = {x + 8, kWellY + 12};
-        checkPts[k][1] = {x + 13, kWellY + 17};
-        checkPts[k][2] = {x + 22, kWellY + 8};
-        mKeyCheck[k] = lv_line_create(mRoot);
-        lv_line_set_points(mKeyCheck[k], checkPts[k], 3);
-        lv_obj_set_style_line_width(mKeyCheck[k], 3, LV_PART_MAIN);
-        lv_obj_set_style_line_color(mKeyCheck[k], Draw::rgb(kPink), LV_PART_MAIN);
-        lv_obj_set_pos(mKeyCheck[k], 0, 0);
-
-        arrowPts[k][0] = {x + 9, kWellY + 15};
-        arrowPts[k][1] = {x + 15, kWellY + 9};
-        arrowPts[k][2] = {x + 21, kWellY + 15};
-        mKeyArrow[k] = lv_line_create(mRoot);
-        lv_line_set_points(mKeyArrow[k], arrowPts[k], 3);
-        lv_obj_set_style_line_width(mKeyArrow[k], 3, LV_PART_MAIN);
-        lv_obj_set_style_line_color(mKeyArrow[k], Draw::rgb(kInk), LV_PART_MAIN);
-        lv_obj_set_pos(mKeyArrow[k], 0, 0);
-
-        mKeyDot[k] = Draw::dot(mRoot, x + 15, kWellY + 11, 3, kCabPlum);
+        mRingTrack[k] = Draw::arc(mRoot, kCx, kCy, kRingRadius, kRingWidth,
+                                  kArcStart[k], kArcStart[k] + 90, kDialEdge, false);
+    }
+    // The fills sit on top of the track, rounded so the growing end reads as a
+    // leading edge rather than a cut.
+    for (uint8_t k = 0; k < 4; ++k)
+    {
+        mRingFill[k] = Draw::arc(mRoot, kCx, kCy, kRingRadius, kRingWidth,
+                                 kArcStart[k], kArcStart[k] + 90, kInk, true);
     }
 
-    // The action, under the deck: two bars and a word. The word is the action;
-    // the button is never named on the glass.
-    mActionBar[0] = Draw::box(mRoot, 79, 190, 4, 13, kPink, 1);
-    mActionBar[1] = Draw::box(mRoot, 86, 190, 4, 13, kPink, 1);
-    mLegend = Draw::label(mRoot, &brush_14, "START", 96, 189, 96, LV_TEXT_ALIGN_LEFT,
-                          Col::WHITE);
+    mQuadrantName = Draw::label(mRoot, &brush_18, "Brush", kNameX, kNameY, kNameW,
+                                LV_TEXT_ALIGN_CENTER, kMist);
+
+    const int32_t countH = lv_font_get_line_height(&brush_time_72);
+
+    // A hard bevel instead of a glow: the same string, one step down and in the
+    // plate's navy, so the countdown sits in the dial rather than on it.
+    // Three faces, two steps apart, in three tones of the same hue: a numeral cut
+    // out of the dial rather than printed on it. The panel has no gradients, so
+    // the extrusion is three labels, not a shadow effect.
+    mDigitsShadow = Draw::label(mRoot, &brush_time_72, "2:00", kCountX,
+                                kCy - countH / 2 + 7, kCountW, LV_TEXT_ALIGN_CENTER,
+                                kDialEdge);
+    mDigitsMid = Draw::label(mRoot, &brush_time_72, "2:00", kCountX,
+                             kCy - countH / 2 + 3, kCountW, LV_TEXT_ALIGN_CENTER,
+                             Col::TEAL);
+    mCountdown = Draw::label(mRoot, &brush_time_72, "2:00", kCountX, kCy - countH / 2,
+                             kCountW, LV_TEXT_ALIGN_CENTER, Col::WHITE);
+
+    mKeyLip  = Draw::box(mRoot, kKeyX, kKeyY + 5, kKeyW, kKeyH, kDialEdge, kKeyR);
+    mKeyFace = Draw::box(mRoot, kKeyX, kKeyY, kKeyW, kKeyH, Col::TEAL, kKeyR);
+    mLegend  = Draw::label(mRoot, &brush_18, "START", kLegendX, kLegendY, kLegendW,
+                           LV_TEXT_ALIGN_CENTER, Col::WHITE);
 }
 
 void MainScreen::buildToday()
 {
     // Two navy plates give the rows a surface to sit on; they are decorative, so
     // an unlit half-day is a dim tick on the same plate, not a missing row.
-    mRowPlate[0] = Draw::box(mRoot, 45, 82, 150, 28, kCabPlum, 8);
-    mRowPlate[1] = Draw::box(mRoot, 45, 114, 150, 28, kCabPlum, 8);
+    mRowPlate[0] = Draw::box(mRoot, 45, 82, 150, 28, kDialNavy, 8);
+    mRowPlate[1] = Draw::box(mRoot, 45, 114, 150, 28, kDialNavy, 8);
 
     mTodayTitle = Draw::label(mRoot, &brush_18, "Today", 20, kTodayTitleY, 200,
-                              LV_TEXT_ALIGN_CENTER, kPink);
+                              LV_TEXT_ALIGN_CENTER, kInk);
 
     mMorningLabel = Draw::label(mRoot, &brush_18, "Morning", kRowX, kMorningY, kRowW,
                                 LV_TEXT_ALIGN_RIGHT, Col::WHITE);
@@ -488,7 +455,7 @@ void MainScreen::buildToday()
 void MainScreen::buildWeek()
 {
     mWeekTitle = Draw::label(mRoot, &brush_18, "Week", 20, kWeekTitleY, 200,
-                             LV_TEXT_ALIGN_CENTER, kPink);
+                             LV_TEXT_ALIGN_CENTER, kInk);
 
     for (uint8_t i = 0; i < 14; ++i)
     {
@@ -509,7 +476,7 @@ void MainScreen::buildWeek()
 void MainScreen::buildExport()
 {
     mExportTitle = Draw::label(mRoot, &brush_18, "Export", 20, kExportTitleY, 200,
-                               LV_TEXT_ALIGN_CENTER, kPink);
+                               LV_TEXT_ALIGN_CENTER, kInk);
     mExportState = Draw::label(mRoot, &brush_14, "Exporting...", 20, kExportStateY, 200,
                                LV_TEXT_ALIGN_CENTER, Col::GRAY);
 }
@@ -519,25 +486,20 @@ void MainScreen::buildExport()
 void MainScreen::showTimer(bool show)
 {
     const bool hide = !show;
-
-    Draw::setHidden(mCabinet, hide);
-    for (uint8_t i = 0; i < 2; ++i)
-    {
-        Draw::setHidden(mMarquee[i], hide);
-        Draw::setHidden(mMarqueeDot[i], hide);
-        Draw::setHidden(mActionBar[i], hide);
-    }
-    Draw::setHidden(mDeckOuter, hide);
-    Draw::setHidden(mDeckInner, hide);
     for (uint8_t k = 0; k < 4; ++k)
     {
-        Draw::setHidden(mKeyFace[k], hide);
-        Draw::setHidden(mKeyCheck[k], hide);
-        Draw::setHidden(mKeyArrow[k], hide);
-        Draw::setHidden(mKeyDot[k], hide);
+        Draw::setHidden(mRingTrack[k], hide);
+        Draw::setHidden(mRingFill[k], hide);
     }
-
+    Draw::setHidden(mDialPlate, hide);
+    Draw::setHidden(mDialFace, hide);
+    for (uint8_t i = 0; i < 12; ++i)
+    {
+        Draw::setHidden(mTick[i], hide);
+    }
     Draw::setHidden(mQuadrantName, hide);
+    Draw::setHidden(mKeyLip, hide);
+    Draw::setHidden(mKeyFace, hide);
     Draw::setHidden(mDigitsMid, hide);
     Draw::setHidden(mDigitsShadow, hide);
     Draw::setHidden(mCountdown, hide);
@@ -621,28 +583,40 @@ void MainScreen::drawTimer()
     const bool paused  = (st == static_cast<uint8_t>(brush::TimerState::Paused));
     const bool done    = (st == static_cast<uint8_t>(brush::TimerState::Done));
 
-    // --- The deck: one key per quadrant ------------------------------------
-    // Completed keys sink into the slot with a tick, the live key stands proud
-    // with a caret, the ones still to come are empty wells with a dead lamp. The
-    // deck is the progress display; the countdown stays the biggest thing.
+    // --- The ring ----------------------------------------------------------
+    // Finished quadrants are full; the quadrant being brushed is filled in
+    // proportion to the time spent inside it; the rest of the track stays dim.
     for (uint8_t k = 0; k < 4; ++k)
     {
-        const bool complete = (k < s.quadrantsDone) || done;
-        const bool active   = !complete && (k == s.quadrant) && (running || paused || done);
-        const int32_t dy    = active ? -kWellUp : 0;
+        const int32_t start = kArcStart[k];
 
-        lv_obj_set_y(mKeyFace[k], kWellY + dy);
-        lv_obj_set_height(mKeyFace[k], active ? kWellH + 5 : kWellH);
-        setBgColor(mKeyFace[k], active ? (paused ? kViolet : kHotPink)
-                                       : (complete ? kMulberry : Col::BLACK));
-        lv_obj_set_style_border_width(mKeyFace[k], (complete || active) ? 0 : 2,
-                                      LV_PART_MAIN);
-
-        Draw::setHidden(mKeyCheck[k], !complete);
-        Draw::setHidden(mKeyArrow[k], !active);
-        Draw::setHidden(mKeyDot[k], complete || active);
-        lv_obj_set_y(mKeyCheck[k], dy);
-        lv_obj_set_y(mKeyArrow[k], dy);
+        if (k < s.quadrantsDone)
+        {
+            setRingColor(mRingFill[k], kInk);
+            setSpan(mRingFill[k], start, start + 90);
+        }
+        else if ((k == s.quadrant) && (running || paused || done))
+        {
+            int32_t within = static_cast<int32_t>(s.elapsedMs) -
+                             static_cast<int32_t>(k) * static_cast<int32_t>(brush::kQuadrantMs);
+            if (within < 0)
+            {
+                within = 0;
+            }
+            if (within > static_cast<int32_t>(brush::kQuadrantMs))
+            {
+                within = static_cast<int32_t>(brush::kQuadrantMs);
+            }
+            const int32_t span = (within * 90) / static_cast<int32_t>(brush::kQuadrantMs);
+            // Paused keeps the ring gold: the ring is the only element that says
+            // "stopped" without a second line of text saying it.
+            setRingColor(mRingFill[k], paused ? Col::YELLOW : Col::WHITE);
+            setSpan(mRingFill[k], start, start + span);
+        }
+        else
+        {
+            setSpan(mRingFill[k], start, start);
+        }
     }
 
     // --- Upper band: where the brush is, or what the session produced ------
@@ -650,21 +624,18 @@ void MainScreen::drawTimer()
     {
         const bool early = (s.flags & brush::Message::FLAG_ENDED_EARLY) != 0u;
         setText(mQuadrantName, early ? "Ended early" : "Full session");
-        setTextColor(mQuadrantName, early ? kHotPink : kPink);
+        setTextColor(mQuadrantName, early ? Col::YELLOW : kInk);
     }
     else if (running || paused)
     {
         const uint8_t q = (s.quadrant < 4u) ? s.quadrant : 3u;
-        char name[24];
-        std::snprintf(name, sizeof name, "%s %u/4", kQuadrantName[q],
-                      static_cast<unsigned>(q + 1u));
-        setText(mQuadrantName, name);
-        setTextColor(mQuadrantName, running ? kPink : kViolet);
+        setText(mQuadrantName, kQuadrantName[q]);
+        setTextColor(mQuadrantName, running ? kMist : Col::YELLOW);
     }
     else
     {
         setText(mQuadrantName, "Brush");
-        setTextColor(mQuadrantName, kPink);
+        setTextColor(mQuadrantName, kMist);
     }
 
     // --- Centre: the remaining time, or the time the session produced ------
@@ -755,8 +726,8 @@ void MainScreen::drawToday()
     // on every snapshot, and an empty half-day is GRAY_DARK, which is a fact in
     // exactly the way a lit one is. The empty state is the state line at the
     // bottom - "Not yet today" - never a replacement for these rows.
-    setBgColor(mMorningTick, morning ? kHotPink : Col::GRAY_DARK);
-    setBgColor(mEveningTick, evening ? kHotPink : Col::GRAY_DARK);
+    setBgColor(mMorningTick, morning ? kInk : Col::GRAY_DARK);
+    setBgColor(mEveningTick, evening ? kInk : Col::GRAY_DARK);
 
     char buf[32];
     std::snprintf(buf, sizeof buf, "Streak %u", static_cast<unsigned>(s.streak));
@@ -824,8 +795,8 @@ void MainScreen::drawWeek()
 
         const bool morning = ((s.weekMask >> (2u * i)) & 0x1u) != 0u;
         const bool evening = ((s.weekMask >> (2u * i + 1u)) & 0x1u) != 0u;
-        setBgColor(mWeekTick[2u * i], morning ? kHotPink : Col::GRAY_DARK);
-        setBgColor(mWeekTick[2u * i + 1u], evening ? kHotPink : Col::GRAY_DARK);
+        setBgColor(mWeekTick[2u * i], morning ? kInk : Col::GRAY_DARK);
+        setBgColor(mWeekTick[2u * i + 1u], evening ? kInk : Col::GRAY_DARK);
     }
 
     char line[48];
