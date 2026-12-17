@@ -94,11 +94,6 @@ constexpr int32_t kPagerDotR    = 3;
 constexpr int32_t kChevronUpX   = 88;
 constexpr int32_t kChevronDownX = 152;
 
-/// The idle hint, under the legend. Only the Timer face has room below its one
-/// line, and it is the only face that has to explain itself: a wearer who has
-/// never seen the app needs to learn that a menu is there at all.
-constexpr int32_t kHintY = 192;
-
 // --- Timer face bands ------------------------------------------------------
 /// Quadrant name: box y 50..72, h 22 (brush_18), band y = 59.
 ///   width <= 2*sqrt(108^2 - 59^2) = 180.9,  <= 2*sqrt(96^2 - 59^2) = 151.5
@@ -109,7 +104,17 @@ constexpr int32_t kNameW = 200;
 
 /// Legend: box y 166..188, h 22 (brush_18), band y = 57.
 ///   width <= 183.5 (r108), <= 154.5 (r96)
-///   widest string "4/4 - R1 clear" = 125.9 measured (advance 125.9)
+///   widest string "RESUME" = 72.4 measured; the legend names the action, never
+///   the button: "R1 start" made a wearer ask what R1 was.
+/// The action key: a capsule sunk into the dial with a four-pixel lip beneath it,
+/// the way a keycap reads on a physical panel. Sized for the widest label
+/// ("RESUME"), because a key that changes width each state looks broken.
+constexpr int32_t kKeyX    = 68;
+constexpr int32_t kKeyY    = 164;
+constexpr int32_t kKeyW    = 104;
+constexpr int32_t kKeyH    = 30;
+constexpr int32_t kKeyR    = 15;
+
 constexpr int32_t kLegendY = 166;
 constexpr int32_t kLegendX = 20;
 constexpr int32_t kLegendW = 200;
@@ -357,9 +362,6 @@ void MainScreen::buildPager()
 
     mChevronUp   = chevron(mRoot, kChevronUpX, kPagerY, true);
     mChevronDown = chevron(mRoot, kChevronDownX, kPagerY, false);
-
-    mIdleHint = Draw::label(mRoot, &brush_14, "L2 menu", 20, kHintY, 200,
-                            LV_TEXT_ALIGN_CENTER, Col::GRAY);
 }
 
 void MainScreen::buildTimer()
@@ -407,14 +409,22 @@ void MainScreen::buildTimer()
 
     // A hard bevel instead of a glow: the same string, one step down and in the
     // plate's navy, so the countdown sits in the dial rather than on it.
+    // Three faces, two steps apart, in three tones of the same hue: a numeral cut
+    // out of the dial rather than printed on it. The panel has no gradients, so
+    // the extrusion is three labels, not a shadow effect.
     mDigitsShadow = Draw::label(mRoot, &brush_time_72, "2:00", kCountX,
-                                kCy - countH / 2 + 4, kCountW, LV_TEXT_ALIGN_CENTER,
+                                kCy - countH / 2 + 7, kCountW, LV_TEXT_ALIGN_CENTER,
                                 kDialEdge);
+    mDigitsMid = Draw::label(mRoot, &brush_time_72, "2:00", kCountX,
+                             kCy - countH / 2 + 3, kCountW, LV_TEXT_ALIGN_CENTER,
+                             Col::TEAL);
     mCountdown = Draw::label(mRoot, &brush_time_72, "2:00", kCountX, kCy - countH / 2,
                              kCountW, LV_TEXT_ALIGN_CENTER, Col::WHITE);
 
-    mLegend = Draw::label(mRoot, &brush_18, "R1 start", kLegendX, kLegendY, kLegendW,
-                          LV_TEXT_ALIGN_CENTER, kMist);
+    mKeyLip  = Draw::box(mRoot, kKeyX, kKeyY + 5, kKeyW, kKeyH, kDialEdge, kKeyR);
+    mKeyFace = Draw::box(mRoot, kKeyX, kKeyY, kKeyW, kKeyH, Col::TEAL, kKeyR);
+    mLegend  = Draw::label(mRoot, &brush_18, "START", kLegendX, kLegendY, kLegendW,
+                           LV_TEXT_ALIGN_CENTER, Col::WHITE);
 }
 
 void MainScreen::buildToday()
@@ -488,6 +498,9 @@ void MainScreen::showTimer(bool show)
         Draw::setHidden(mTick[i], hide);
     }
     Draw::setHidden(mQuadrantName, hide);
+    Draw::setHidden(mKeyLip, hide);
+    Draw::setHidden(mKeyFace, hide);
+    Draw::setHidden(mDigitsMid, hide);
     Draw::setHidden(mDigitsShadow, hide);
     Draw::setHidden(mCountdown, hide);
     Draw::setHidden(mLegend, hide);
@@ -558,13 +571,6 @@ void MainScreen::drawPager()
     {
         setBgColor(mPager[k], (k == inView) ? Col::WHITE : Col::GRAY_DARK);
     }
-
-    // The hint belongs to the idle Timer face and to nothing else: on the other
-    // faces the bottom of the glass is already spoken for.
-    const brush::Message::State& s = mModel.state();
-    const bool idle = mModel.haveState() &&
-                      (s.timerState == static_cast<uint8_t>(brush::TimerState::Idle));
-    Draw::setHidden(mIdleHint, !(idle && (inView == static_cast<uint8_t>(Model::Face::Timer))));
 }
 
 void MainScreen::drawTimer()
@@ -646,6 +652,7 @@ void MainScreen::drawTimer()
         formatClock(clock, sizeof clock, remaining);
     }
     setText(mCountdown, clock);
+    setText(mDigitsMid, clock);
     setText(mDigitsShadow, clock);
     // Paused: grey, so "frozen" is visible without a second line saying so.
     setTextColor(mCountdown, paused ? Col::GRAY : Col::WHITE);
@@ -654,23 +661,22 @@ void MainScreen::drawTimer()
     char legend[20];
     if (done)
     {
-        std::snprintf(legend, sizeof legend, "%u/4 - R1 clear",
-                      static_cast<unsigned>(s.quadrantsDone));
+        std::snprintf(legend, sizeof legend, "CLEAR");
     }
     else if (running)
     {
-        std::snprintf(legend, sizeof legend, "R1 pause");
+        std::snprintf(legend, sizeof legend, "PAUSE");
     }
     else if (paused)
     {
-        std::snprintf(legend, sizeof legend, "R1 resume");
+        std::snprintf(legend, sizeof legend, "RESUME");
     }
     else
     {
-        std::snprintf(legend, sizeof legend, "R1 start");
+        std::snprintf(legend, sizeof legend, "START");
     }
     setText(mLegend, legend);
-    setTextColor(mLegend, paused ? Col::WHITE : Col::GRAY);
+    setTextColor(mLegend, Col::WHITE);
 
     // --- The log line (the simulator's test surface) ----------------------
     char line[80];

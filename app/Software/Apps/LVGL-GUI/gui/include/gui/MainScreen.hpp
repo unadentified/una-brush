@@ -67,13 +67,15 @@ private:
     lv_obj_t* mPager[4];    ///< one dot per face; the one in view is white
     lv_obj_t* mChevronUp;   ///< L1, toward the first face
     lv_obj_t* mChevronDown; ///< L2, toward the next
-    lv_obj_t* mIdleHint;    ///< "L2 menu" on an idle Timer face, and nowhere else
 
     // --- The dial, behind everything else on the Timer face -----------------
     lv_obj_t* mDialPlate;      ///< r95 navy plate: the recess the dial sits in
     lv_obj_t* mDialFace;       ///< r86 black face inside the plate
     lv_obj_t* mTick[12];       ///< the twelve graduations on the plate
-    lv_obj_t* mDigitsShadow;   ///< the countdown, four pixels low, in plate navy
+    lv_obj_t* mDigitsShadow;   ///< the countdown's back face, 4 px low
+    lv_obj_t* mDigitsMid;      ///< its middle face, 2 px low: the extrusion
+    lv_obj_t* mKeyLip;         ///< the action key's lip, 4 px below the face
+    lv_obj_t* mKeyFace;        ///< the capsule the action label sits in
 
     // --- Timer face ---------------------------------------------------------
     lv_obj_t* mRingTrack[4];   ///< the dim quadrant track
