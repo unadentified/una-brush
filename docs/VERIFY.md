@@ -399,3 +399,14 @@ streak's literal zero (M2), which will be reported as a bug by the first tester 
 though it is documented — everything else on this list is polish. Ship as v1 once the
 branch is pushed, CI is green and the prerelease carries its sha256; M1 wants an upstream
 SDK fix or an app-side workaround in the same pass.
+
+## Wearer test on hardware
+
+17 December 2026: the owner installed the app and brushed once. Reported working, no fault named.
+
+What that settles: the package installs and launches on a watch, a complete two-minute session
+runs end to end, and nothing in the session path faults on the way.
+
+What it does not settle, and is still listed as untested above: the local-time offset (M1), the
+screen-off / backgrounded mid-session path, survival across a reboot, and whether the four
+quadrant buzzes land at 0:30 / 1:00 / 1:30 through a sleeve.
