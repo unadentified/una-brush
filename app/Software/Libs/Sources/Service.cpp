@@ -46,6 +46,9 @@ constexpr int32_t kMaxOffsetMinutes = 840;
 /// The end-of-session beep: three 150 ms notes at 66%, 100 ms apart. Five notes
 /// in all (the silences are notes with volume 0), inside the 10 the pool allows.
 constexpr uint32_t kEndBeepMs     = 150u;
+/// What the backlight falls back to when nothing asks to keep it: the kernel's
+/// own idle behaviour, five seconds, so a forgotten watch still sleeps.
+constexpr uint32_t kBacklightAutoOffMs = 5000u;
 constexpr uint32_t kEndGapMs      = 100u;
 constexpr uint8_t  kEndBeepCount  = 3u;
 constexpr uint8_t  kEndBeepVolume = 66u;
@@ -243,6 +246,26 @@ void Service::notifyQuadrant(uint8_t quadrant)
     LOG_INFO("haptic: quadrant %u\n", static_cast<unsigned>(quadrant));
 }
 
+/// Hold the glass lit for the whole session. A two-minute timer that dims after
+/// five seconds is a timer you cannot glance at while brushing, which is the only
+/// moment it matters. Brightness is left at the kernel's own maximum.
+void Service::holdBacklight(bool on)
+{
+    auto* msg = mKernel.comm.allocateMessage<SDK::Message::RequestBacklightSet>();
+    if (msg == nullptr)
+    {
+        LOG_WARNING("message pool exhausted; backlight not set\n");
+        return;
+    }
+
+    msg->brightness       = 100u;
+    msg->autoOffTimeoutMs = on ? 0u : kBacklightAutoOffMs;
+    mKernel.comm.sendMessage(msg);
+    mKernel.comm.releaseMessage(msg);
+
+    LOG_INFO("backlight: %s\n", on ? "held on" : "auto-off");
+}
+
 void Service::notifyDone()
 {
     if (mEndNotified)
@@ -295,10 +318,19 @@ void Service::onTap()
             // already is: no vibration for it, and a fresh end-of-session beep.
             mLastQuadrant = 0u;
             mEndNotified  = false;
+            holdBacklight(true);
             break;
 
-        case brush::TimerState::Running: mTimer.pause(now);  break;
-        case brush::TimerState::Paused:  mTimer.resume(now); break;
+        case brush::TimerState::Running:
+            mTimer.pause(now);
+            // A paused timer is not being looked at: let the glass behave.
+            holdBacklight(false);
+            break;
+
+        case brush::TimerState::Paused:
+            mTimer.resume(now);
+            holdBacklight(true);
+            break;
 
         // A finished session is cleared by the next press, so the wearer can
         // start another one without leaving the face.
@@ -307,6 +339,7 @@ void Service::onTap()
             mRecorded     = false;
             mLastQuadrant = 0u;
             mEndNotified  = false;
+            holdBacklight(false);
             break;
 
         default:
@@ -319,6 +352,7 @@ void Service::onTap()
 void Service::onLongPress()
 {
     mTimer.endEarly(nowMs());
+    holdBacklight(false);
     if (mTimer.isDone())
     {
         recordSession();
@@ -484,6 +518,7 @@ void Service::run()
                 {
                     recordSession();
                     notifyDone();
+                    holdBacklight(false);
                 }
                 pushState();
             }

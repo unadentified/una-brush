@@ -60,6 +60,7 @@ private:
 
     /// The end-of-session beep. Once per session.
     void notifyDone();
+    void holdBacklight(bool on);
 
     /// The local frame, in minutes east of UTC, derived once from the kernel's
     /// clock and its captured offset, then cached. 0 when it cannot be derived.

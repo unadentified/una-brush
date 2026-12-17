@@ -37,11 +37,13 @@
 # expect: face Timer idle
 # expect: face Today 'Not yet today' last=-
 # expect: face Timer q=0 'Upper left' 2:00
+# expect: backlight: held on
 # expect: haptic: quadrant 1
 # expect: haptic: quadrant 2
 # expect: haptic: quadrant 3
 # expect: face Timer q=1 'Upper right' 1:0
 # expect: buzzer: end
+# expect: backlight: auto-off
 # expect: play(melody[1])
 # expect: effect=4, loop=0
 # expect: melody[5]
