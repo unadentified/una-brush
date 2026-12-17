@@ -1,7 +1,7 @@
 /**
  ******************************************************************************
  * @file    MainScreen.hpp
- * @brief   The four faces: Timer, Today, Week, Export.
+ * @brief   The four faces: Timer, Today, Week, Menu.
  *
  * One screen object holds every face's widgets and shows the one the model
  * names. Nothing is created or destroyed on a face change: LVGL objects are
@@ -11,6 +11,10 @@
  * the service anything except the export request and the two button actions the
  * model sends - so the ring on the Timer face can never disagree with the
  * countdown beside it.
+ *
+ * STATUS IS NEVER COLOUR ALONE. A finished half-day is a check mark, an
+ * unfinished one a hollow ring, a day still to come a dash: three shapes, so the
+ * faces survive a 64-colour panel, a sleeve, and a colour-blind wearer.
  ******************************************************************************
  */
 
@@ -42,13 +46,13 @@ private:
     void buildTimer();
     void buildToday();
     void buildWeek();
-    void buildExport();
+    void buildMenu();
 
     void drawPager();
     void drawTimer();
     void drawToday();
     void drawWeek();
-    void drawExport();
+    void drawMenu();
 
     /// LOG_INFO the face's drawn state, but only when the line changed: a
     /// running session redraws four times a second and the log is the test
@@ -58,50 +62,56 @@ private:
     void showTimer(bool show);
     void showToday(bool show);
     void showWeek(bool show);
-    void showExport(bool show);
+    void showMenu(bool show);
 
     Model&    mModel;
     lv_obj_t* mRoot;
 
     // --- The pager ----------------------------------------------------------
-    lv_obj_t* mPager[4];    ///< one dot per face; the one in view is white
-    lv_obj_t* mChevronUp;   ///< L1, toward the first face
+    lv_obj_t* mPager[4];    ///< one dot per face; the one in view is the accent
+    lv_obj_t* mChevronUp;   ///< L1, toward the previous face
     lv_obj_t* mChevronDown; ///< L2, toward the next
 
     // --- The dial, behind everything else on the Timer face -----------------
     lv_obj_t* mDialPlate;      ///< r95 navy plate: the recess the dial sits in
     lv_obj_t* mDialFace;       ///< r86 black face inside the plate
     lv_obj_t* mTick[12];       ///< the twelve graduations on the plate
-    lv_obj_t* mDigitsShadow;   ///< the countdown's back face, 4 px low
-    lv_obj_t* mDigitsMid;      ///< its middle face, 2 px low: the extrusion
-    lv_obj_t* mKeyLip;         ///< the action key's lip, 4 px below the face
-    lv_obj_t* mKeyFace;        ///< the capsule the action label sits in
 
     // --- Timer face ---------------------------------------------------------
-    lv_obj_t* mRingTrack[4];   ///< the dim quadrant track
+    lv_obj_t* mRingTrack[4];   ///< the dim quadrant track, one per 30 s zone
     lv_obj_t* mRingFill[4];    ///< finished / in-progress quadrant
-    lv_obj_t* mQuadrantName;   ///< "Upper right", "Ended early", ...
+    lv_obj_t* mQuadrantName;   ///< the zone being brushed, "Ready", "Done"
     lv_obj_t* mCountdown;      ///< M:SS, the biggest thing on the glass
-    lv_obj_t* mLegend;         ///< the one action that works right now
+    lv_obj_t* mDoneStreak;     ///< "3-day streak", shown only on Done
+    lv_obj_t* mHintSelect;     ///< "SELECT", beside the top-right button
+    lv_obj_t* mHintBack;       ///< "BACK", beside the bottom-right button
 
     // --- Today face ---------------------------------------------------------
     lv_obj_t* mTodayTitle;
     lv_obj_t* mRowPlate[2];    ///< the two row plates, navy on black
     lv_obj_t* mMorningLabel;
     lv_obj_t* mEveningLabel;
-    lv_obj_t* mMorningTick;
-    lv_obj_t* mEveningTick;
+    lv_obj_t* mMorningDone;    ///< check mark: brushed
+    lv_obj_t* mMorningOpen;    ///< hollow ring: not brushed
+    lv_obj_t* mEveningDone;
+    lv_obj_t* mEveningOpen;
     lv_obj_t* mStreak;
-    lv_obj_t* mTodayState;   ///< "Not yet today" / "Last 07:12" / "Yesterday 21:40"
+    lv_obj_t* mTodayState;     ///< "Last brush: 20:30" / "No brushes yet"
 
     // --- Week face ----------------------------------------------------------
     lv_obj_t* mWeekTitle;
-    lv_obj_t* mWeekInitial[14];
-    lv_obj_t* mWeekTick[28];
+    lv_obj_t* mWeekHeaderAm;   ///< "AM" over the morning column
+    lv_obj_t* mWeekHeaderPm;   ///< "PM" over the evening column
+    lv_obj_t* mWeekInitial[7]; ///< the weekday of each of the last seven days
+    lv_obj_t* mWeekDone[2][7];  ///< filled dot: brushed
+    lv_obj_t* mWeekOpen[2][7];  ///< hollow ring: missed
+    lv_obj_t* mWeekAhead[2][7]; ///< dash: still to come
 
-    // --- Export face --------------------------------------------------------
-    lv_obj_t* mExportTitle;
-    lv_obj_t* mExportState;
+    // --- Menu face ----------------------------------------------------------
+    lv_obj_t* mMenuTitle;
+    lv_obj_t* mMenuRow;        ///< "Export sessions"
+    lv_obj_t* mMenuDest;       ///< "4 sessions -> USB"
+    lv_obj_t* mMenuHint;       ///< "SELECT exports"
 
     char mLastLog[80];   ///< the last line logged, so a redraw can stay quiet
 };

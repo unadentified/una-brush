@@ -1,74 +1,74 @@
 # Brush: the face walk - L2 through all four faces while a session runs.
 #
-# This is the script that produces docs/screens/{timer,today,week,export}.png.
-# It starts a session, lets it get a few seconds into the first quadrant so the
-# ring shows real progress, then walks Today -> Week -> Export and sits on
-# Export until the timer has crossed into the second quadrant *while another
-# face was on the glass*. Coming back to Timer then proves the card's rule that
-# the timer keeps running while another face is shown: the remaining has fallen
-# by ~26 s and the quadrant name has changed.
+# This is the script that produces docs/screens/{timer,today,week}.png.
 #
-# It then ends the session early - R2 held past the app's 600 ms long-press -
-# and walks back to Today, so the documented Today face is the one doing its
-# job: today's half-day tick lit, the streak of 3 the fixture plus today make,
-# and the session's own clock. The empty state ("Not yet today" with both ticks
-# dark) is still exercised: the first Today visit below happens before this
-# run's session is recorded, and full-session.txt runs with `seed: none`.
+# It starts a session with SELECT, lets the get-ready count pass so the ring
+# shows real progress, then walks Today -> Week -> Menu and exports there with
+# SELECT. Export is an ACTION on the Menu face now, not a face of its own: a file
+# write does not belong in the ring of things the wearer reads.
 #
-# The fixture (app/Tests/Sim/seed-sessions.sh) puts two sessions on each of the
-# two days before today, at 07:10 and 21:40 UTC, and nothing today. So:
-#   Today   first visit: "Not yet today", yesterday 21:40 named as the last
-#           last visit: today's tick, "Streak 3", "Last <this run's clock>"
-#   Week    mask bits for days 11 and 12 of the 14-day grid, both evenings
-#   Export  4 rows before this run's session is recorded
+# It sits one face away while the timer crosses the 30 s boundary, then comes
+# back to Timer, which proves the rule that a session keeps running while
+# another face is on the glass.
 #
+# It then stops with BACK (a short R2), and the shipped Today and Week frames are
+# taken AFTER that, from one instant: captured earlier, the Week grid showed the
+# state before this run's session and the pair published as documentation
+# contradicted itself - a lit evening on one face, a dark mark on the other.
+#
+# The fixture (seed-sessions.sh) puts two sessions on each of the two days before
+# today at 07:10 and 21:40 UTC and nothing today, and the clock is pinned to a
+# Monday evening. So:
+#   Today   first visit: "Not yet today", yesterday named as the last brush
+#           last visit: today's evening check, "3-day streak", "Last brush .."
+#   Week    mask 0x03c00000 before this run's session, 0x0bc00000 after it
+#   Menu    "4 sessions -> USB" once the export has written
+#
+# expect: face Timer prep
 # expect: face Timer q=0 'Upper left' 1:5
 # expect: face Today 'Not yet today' last=yesterday
 # expect: face Week mask=0x03c00000
-# expect: face Export 'Exporting...'
-# expect: face Export 'CSV written - 4 rows'
+# expect: face Menu 'sessions.csv -> USB'
+# expect: face Menu '4 sessions -> USB'
 # expect: haptic: quadrant 1
 # expect: face Timer q=1 'Upper right' 1:2
 # expect: face Timer summary 'Ended early'
 # expect: 1 quadrants, ended early
-# expect: face Today morning=
-# expect: streak=3 last=
+# expect: face Today morning=0 evening=1 streak=3
+# expect: face Week mask=0x0bc00000
 
 1000 screenshot boot
 
-# Start a session and let the ring fill a third of the first quadrant.
+# Start a session; the count runs first, then the ring fills.
 1200 press R1
 1300 release R1
 10000 screenshot timer
 
-# L2 walks forward: Timer -> Today -> Week -> Export.
+# L2 walks forward: Timer -> Today -> Week -> Menu.
 10500 click L2
 11500 screenshot today
 12000 click L2
 13000 screenshot week_before
-13500 click L2
-14500 screenshot export
+13600 click L2
+14600 screenshot menu
 
-# Stay on Export while the session runs on past the 30 s quadrant boundary.
-36000 click L2
-38000 screenshot timer_back
+# Export is explicit: SELECT on the Menu face.
+15100 click R1
+16200 screenshot menu_after
 
-# End the session early: R2 held 1100 ms is the long-press path (the same hold
-# exits the app when there is nothing to end). The record and the summary are
-# the proof the session really finished, not that the face merely stopped.
+# Stay one face away while the session runs past the 30 s boundary.
+36600 click L2
+38600 screenshot timer_back
+
+# BACK stops it: a short R2. The record and the summary are the proof the
+# session really finished, not that the face merely stopped.
 39200 press R2
-40300 release R2
-41000 screenshot summary
+39300 release R2
+40000 screenshot summary
 
-# Today now has a tick, a streak and the session's own time on it: this is the
-# face the documentation shows.
-41600 click L2
-42600 screenshot today
-
-# And the Week shot that ships is taken HERE, from the same instant as the Today
-# shot above. Captured earlier in the walk it showed the grid before this run's
-# session, so the pair published as documentation contradicted itself: a lit
-# evening on one face and a dark dot on the other.
-43200 click L2
-44200 screenshot week
-44800 exit
+# The shipped pair, from one instant: Today, then Week.
+40600 click L2
+41600 screenshot today
+42200 click L2
+43200 screenshot week
+43800 exit

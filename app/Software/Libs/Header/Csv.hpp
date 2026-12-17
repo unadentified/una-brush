@@ -22,9 +22,14 @@ namespace brush
 
 constexpr const char* kCsvHeader = "date,started_at,seconds,quadrants,ended_early";
 
-/// The export face's file: a bare name at the file system's root, the same
-/// convention as kSessionsPath, so the USB bridge finds both the same way.
-constexpr const char* kCsvPath = "sessions.csv";
+/**
+ * The export lands in SharedData, not in the app's own root. Two reasons, both
+ * from Docs/shared-data.md: `../SharedData/` is the one writable path that may
+ * leave an app's root, and it is visible over USB mass storage - so the file the
+ * Menu face promises ("-> USB") is the file the wearer can actually fetch from a
+ * desktop. An export written inside Apps/<name>/ is reachable by this app only.
+ */
+constexpr const char* kCsvPath = "../SharedData/sessions.csv";
 
 /**
  * @brief Where writeCsv sends its bytes, one chunk at a time.
