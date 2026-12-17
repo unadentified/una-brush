@@ -42,14 +42,15 @@ class MemFile : public SessionFile
 public:
     std::string data;
 
-    std::size_t readAll(char* out, std::size_t cap) override
+    bool readAll(char* out, std::size_t cap, std::size_t& len) override
     {
         const std::size_t n = data.size() < cap ? data.size() : cap;
         if (n > 0u)
         {
             std::memcpy(out, data.data(), n);
         }
-        return n;
+        len = n;
+        return true;
     }
 
     bool writeAll(const char* in, std::size_t len) override
@@ -293,4 +294,20 @@ TEST(streak, a_session_at_midnight_local_lands_on_the_right_day)
     const StreakView localAsJan31 = computeStreak(r, 1u, kJan31Day, 14u, 60);
     EXPECT_EQ(localAsJan31.days[localAsJan31.dayCount - 1u].count, 0);
     EXPECT_EQ(localAsJan31.current, 0);
+}
+
+TEST(streak, civil_day_index_inverts_format_day)
+{
+    // The service turns the kernel's std::tm into a day index with this, and a
+    // real date must survive the round trip: leap day, month ends, year end.
+    EXPECT_EQ(brush::civilDayIndex(1970, 1u, 1u), 0);
+    EXPECT_EQ(brush::civilDayIndex(2026, 1u, 31u), static_cast<int64_t>(kJan31Day));
+    EXPECT_EQ(brush::civilDayIndex(2024, 2u, 29u), static_cast<int64_t>(19782u));   // leap day
+    EXPECT_EQ(brush::civilDayIndex(2025, 3u, 1u), static_cast<int64_t>(20148u));
+    EXPECT_EQ(brush::civilDayIndex(1969, 12u, 31u), -1);   // before the epoch
+
+    // Round trip: the day index formatDay prints is the one the index maps back.
+    char text[16];
+    brush::formatDay(static_cast<uint32_t>(kJan31Day), text, sizeof text);
+    EXPECT_STR_EQ(text, "2026-01-31");
 }

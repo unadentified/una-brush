@@ -31,6 +31,17 @@ uint32_t localDayIndex(uint64_t epochSec, int32_t offsetMinutes);
 /// hold the whole date, so a short buffer can never yield half a date.
 void formatDay(uint32_t day, char* out, std::size_t cap);
 
+/**
+ * @brief Days since 1970-01-01 for a civil date: the inverse of formatDay.
+ *
+ * Negative before the epoch, which is why it returns a signed count. This is how
+ * the service turns the std::tm the kernel hands it into a day index - the same
+ * arithmetic formatDay runs backwards, kept here rather than duplicated, so the
+ * two cannot drift apart. month is 1..12 and day 1..31; an impossible date is
+ * the caller's to reject, not this function's to guess at.
+ */
+int64_t civilDayIndex(int32_t year, uint32_t month, uint32_t day);
+
 struct DayCount
 {
     uint32_t day;

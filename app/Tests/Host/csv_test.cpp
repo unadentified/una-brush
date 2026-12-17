@@ -11,16 +11,19 @@
  */
 
 #include <cstring>
+#include <string>
 
 #include "TestHarness.hpp"
 
 #include "Csv.hpp"
 #include "Session.hpp"
 
+using brush::CsvSink;
 using brush::SessionRecord;
 using brush::csvEscape;
 using brush::formatCsv;
 using brush::kCsvHeader;
+using brush::writeCsv;
 
 namespace
 {
@@ -38,6 +41,36 @@ SessionRecord rec(uint64_t startedAt, uint16_t elapsedSec, uint8_t quads, bool e
     r.endedEarly    = early;
     return r;
 }
+
+/// An export sink that keeps the text, and can be told which write to refuse.
+class MemSink : public CsvSink
+{
+public:
+    std::string text;
+    int         calls     = 0;
+    int         failAt    = 0;    ///< 1-based write number to refuse; 0 = never
+    std::size_t maxChunk  = 0u;   ///< the largest single chunk it was handed
+    std::size_t shapeless = 0u;   ///< chunks that did not end on a line break
+
+    bool write(const char* data, std::size_t len) override
+    {
+        ++calls;
+        if (failAt > 0 && calls == failAt)
+        {
+            return false;
+        }
+        if (len > maxChunk)
+        {
+            maxChunk = len;
+        }
+        if (len == 0u || data[len - 1u] != '\n')
+        {
+            ++shapeless;
+        }
+        text.append(data, len);
+        return true;
+    }
+};
 
 }  // namespace
 
@@ -213,4 +246,76 @@ TEST(csv, a_single_row_that_does_not_fit_is_not_half_written)
     const std::size_t cutLen = formatCsv(r, 1u, 0, cut, fullLen);
     EXPECT_EQ(cutLen, std::strlen(kCsvHeader) + 1u);   // header and its newline only
     EXPECT_EQ(cut[cutLen - 1u], '\n');
+}
+
+// --- writeCsv: the same bytes, one line at a time ---------------------------
+
+TEST(csv, export_is_the_same_bytes_as_format_csv)
+{
+    // Deliberately oldest first, and in a +60 frame: the sink must both reorder
+    // and use the injected offset, exactly as formatCsv does.
+    SessionRecord r[3];
+    r[0] = rec(kJan30, 60u, 2u, true);
+    r[1] = rec(kJan31, 105u, 3u, true);
+    r[2] = rec(kFeb01, 120u, 4u, false);
+
+    char expected[512];
+    const std::size_t len = formatCsv(r, 3u, 60, expected, sizeof expected);
+    EXPECT_TRUE(len > 0u);
+
+    MemSink sink;
+    const std::size_t wrote = writeCsv(r, 3u, 60, sink);
+
+    EXPECT_EQ(wrote, len);
+    EXPECT_EQ(sink.text.size(), std::strlen(expected));
+    EXPECT_STR_EQ(sink.text.c_str(), expected);
+}
+
+TEST(csv, export_writes_one_whole_line_per_call)
+{
+    SessionRecord r[3];
+    r[0] = rec(kJan30, 60u, 2u, true);
+    r[1] = rec(kJan31, 105u, 3u, true);
+    r[2] = rec(kFeb01, 120u, 4u, false);
+
+    MemSink sink;
+    writeCsv(r, 3u, 0, sink);
+
+    EXPECT_EQ(sink.calls, 4);         // the header and three rows
+    EXPECT_EQ(sink.shapeless, 0u);    // every chunk is a whole line
+    EXPECT_TRUE(sink.maxChunk <= 64u);   // no chunk is bigger than one row
+}
+
+TEST(csv, export_reports_a_sink_that_fails)
+{
+    SessionRecord r[3];
+    r[0] = rec(kJan30, 60u, 2u, true);
+    r[1] = rec(kJan31, 105u, 3u, true);
+    r[2] = rec(kFeb01, 120u, 4u, false);
+
+    // The third write is refused: header, newest row, then the failure.
+    MemSink sink;
+    sink.failAt = 3;
+    EXPECT_EQ(writeCsv(r, 3u, 0, sink), 0u);
+    EXPECT_EQ(sink.calls, 3);
+    EXPECT_STR_EQ(sink.text.c_str(),
+                  "date,started_at,seconds,quadrants,ended_early\n"
+                  "2026-02-01,1769947200,120,4,0\n");   // nothing after the refusal
+
+    // A refused header is a failed export too, and it stops before any row.
+    MemSink first;
+    first.failAt = 1;
+    EXPECT_EQ(writeCsv(r, 3u, 0, first), 0u);
+    EXPECT_EQ(first.calls, 1);
+    EXPECT_EQ(first.text.size(), 0u);
+}
+
+TEST(csv, export_of_no_sessions_is_just_the_header)
+{
+    MemSink sink;
+    const std::size_t wrote = writeCsv(nullptr, 0u, 0, sink);
+
+    EXPECT_EQ(wrote, std::strlen(kCsvHeader) + 1u);
+    EXPECT_STR_EQ(sink.text.c_str(), "date,started_at,seconds,quadrants,ended_early\n");
+    EXPECT_EQ(sink.calls, 1);
 }

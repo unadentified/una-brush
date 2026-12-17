@@ -32,3 +32,12 @@ add_executable(csv_test csv_test.cpp
     ${LIBS_SOURCES}/Streak.cpp
     ${LIBS_SOURCES}/Csv.cpp)
 target_include_directories(csv_test PRIVATE ${TEST_INCLUDE_DIRS})
+
+# The four faces' figures, built from the session list alone. Faces.cpp needs
+# Streak.cpp (the streak and the local day) and Session.cpp (the record type's
+# store), and nothing else - no SDK, no clock.
+add_executable(faces_test faces_test.cpp
+    ${LIBS_SOURCES}/Session.cpp
+    ${LIBS_SOURCES}/Streak.cpp
+    ${LIBS_SOURCES}/Faces.cpp)
+target_include_directories(faces_test PRIVATE ${TEST_INCLUDE_DIRS})

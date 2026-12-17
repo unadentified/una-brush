@@ -49,8 +49,15 @@ class SessionFile
 public:
     virtual ~SessionFile() = default;
 
-    /// Read the whole file into out. Returns 0 when the file is missing or empty.
-    virtual std::size_t readAll(char* out, std::size_t cap) = 0;
+    /**
+     * @brief Read the whole file into out.
+     *
+     * False when the file could not be read at all - an open or read error.
+     * True with len == 0 when there is no file yet or it is empty: nobody has
+     * brushed is not a failure, and the export face has to tell "no sessions"
+     * apart from "cannot read the list" to report the right reason.
+     */
+    virtual bool readAll(char* out, std::size_t cap, std::size_t& len) = 0;
 
     /// Replace the whole file with data.
     virtual bool writeAll(const char* data, std::size_t len) = 0;
@@ -68,6 +75,10 @@ public:
     /// records were written, at most cap.
     uint16_t load(SessionRecord* out, uint16_t cap) const;
 
+    /// Whether the last load() could read the file at all. False means the
+    /// count it returned says nothing: the list is unreadable, not empty.
+    bool loadOk() const { return mLoadOk; }
+
     /// How many valid records the last successful load/append saw.
     uint16_t count() const { return mCount; }
 
@@ -81,7 +92,8 @@ public:
 
 private:
     SessionFile&     mFile;
-    mutable uint16_t mCount = 0;
+    mutable uint16_t mCount  = 0;
+    mutable bool     mLoadOk = true;
 };
 
 }  // namespace brush

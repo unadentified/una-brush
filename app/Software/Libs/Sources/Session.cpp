@@ -422,7 +422,16 @@ std::size_t SessionStore::formatLine(const SessionRecord& r, char* out, std::siz
 
 bool SessionStore::append(const SessionRecord& r)
 {
-    const std::size_t used = mFile.readAll(sBuf, kBufBytes);
+    // A read that failed would look like an empty file, and rewriting what
+    // looks empty would drop every session already there. Refuse instead: the
+    // caller logs it and the wearer keeps the history.
+    std::size_t used = 0u;
+    if (!mFile.readAll(sBuf, kBufBytes, used))
+    {
+        mLoadOk = false;
+        return false;
+    }
+    mLoadOk = true;
 
     std::size_t n   = 0u;
     std::size_t pos = 0u;
@@ -480,7 +489,8 @@ bool SessionStore::append(const SessionRecord& r)
 
 uint16_t SessionStore::load(SessionRecord* out, uint16_t cap) const
 {
-    const std::size_t used = mFile.readAll(sBuf, kBufBytes);
+    std::size_t used = 0u;
+    mLoadOk = mFile.readAll(sBuf, kBufBytes, used);
 
     std::size_t n   = 0u;
     std::size_t pos = 0u;

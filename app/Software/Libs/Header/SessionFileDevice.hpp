@@ -27,7 +27,7 @@ class SessionFileDevice : public SessionFile
 public:
     explicit SessionFileDevice(SDK::Interface::IFileSystem& fs);
 
-    std::size_t readAll(char* out, std::size_t cap) override;
+    bool        readAll(char* out, std::size_t cap, std::size_t& len) override;
     bool        writeAll(const char* data, std::size_t len) override;
 
 private:

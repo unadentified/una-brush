@@ -22,6 +22,27 @@ namespace brush
 
 constexpr const char* kCsvHeader = "date,started_at,seconds,quadrants,ended_early";
 
+/// The export face's file: a bare name at the file system's root, the same
+/// convention as kSessionsPath, so the USB bridge finds both the same way.
+constexpr const char* kCsvPath = "sessions.csv";
+
+/**
+ * @brief Where writeCsv sends its bytes, one chunk at a time.
+ *
+ * The device implements it over SDK::Interface::IFileSystem and appends each
+ * chunk to the open file; the host tests implement it in memory and compare the
+ * text. The seam exists so an export never needs a buffer the size of the whole
+ * file: a 400-session export is 400 small writes, not a 16 KB one.
+ */
+class CsvSink
+{
+public:
+    virtual ~CsvSink() = default;
+
+    /// Take one chunk. False when it did not land; writeCsv stops there.
+    virtual bool write(const char* data, std::size_t len) = 0;
+};
+
 /**
  * @brief Header plus one row per session, newest first by startedAt (ties keep
  *        the input order, matching SessionStore::load).
@@ -34,6 +55,21 @@ constexpr const char* kCsvHeader = "date,started_at,seconds,quadrants,ended_earl
  */
 std::size_t formatCsv(const SessionRecord* r, uint16_t n, int32_t offsetMinutes,
                       char* out, std::size_t cap);
+
+/**
+ * @brief The same bytes formatCsv produces, handed to a sink one line at a time.
+ *
+ * Header first, then one row per session, newest first, ties keeping the input
+ * order - the same ordering rule as formatCsv, so the two can be compared byte
+ * for byte. One sink.write per line, newline included, so the largest chunk is
+ * one row (well under 64 bytes) and no whole-file buffer is ever needed.
+ *
+ * Returns the bytes the sink accepted. Returns 0 when the sink refuses a chunk:
+ * a successful export always writes at least the header, so 0 is unambiguous,
+ * and a refused chunk means the file must not be treated as a finished export.
+ */
+std::size_t writeCsv(const SessionRecord* r, uint16_t n, int32_t offsetMinutes,
+                     CsvSink& sink);
 
 /**
  * @brief RFC 4180 quoting: a field containing a comma, a double quote or a line
