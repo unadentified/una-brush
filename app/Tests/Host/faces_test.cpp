@@ -133,9 +133,10 @@ TEST(faces, the_streak_is_the_days_in_a_row_ending_today)
     EXPECT_EQ(three.streak, 3);
     EXPECT_EQ(three.weekMask, bit(13u, true) | bit(12u, true) | bit(11u, true));
 
-    // A day with no session yet makes it 0, even with three days behind it.
+    // A day with no session yet keeps yesterday's run: the number is what the wearer
+    // earned, not a zero until they brush.
     const FacesView lagging = buildFacesView(r + 1, 2u, kJan31 + 10ull * kHour, 0);
-    EXPECT_EQ(lagging.streak, 0);
+    EXPECT_EQ(lagging.streak, 2);
     EXPECT_EQ(lagging.todayTicks, 0);
 }
 
@@ -150,15 +151,15 @@ TEST(faces, the_last_session_time_and_age)
     EXPECT_EQ(t.lastMinute, 40);
     EXPECT_EQ(t.lastDayAge, 0);
 
-    // Only yesterday has a session: age 1, and the streak is 0 because today
-    // has nothing - the literal rule, unchanged.
+    // Only yesterday has a session: age 1, and the streak still stands at 1 because
+    // today is allowed to be empty without ending the run.
     SessionRecord yesterday[1];
     yesterday[0] = at(dayAt(1u, 20u, 5u));
     const FacesView y = buildFacesView(yesterday, 1u, kJan31, 0);
     EXPECT_EQ(y.lastHour, 20);
     EXPECT_EQ(y.lastMinute, 5);
     EXPECT_EQ(y.lastDayAge, 1);
-    EXPECT_EQ(y.streak, 0);
+    EXPECT_EQ(y.streak, 1);
 
     // Three days ago is not "recent": the face has no fourth state, so it reads
     // the same as no history at all.
@@ -180,7 +181,7 @@ TEST(faces, an_offset_moves_a_late_utc_session_into_the_next_local_day)
     const FacesView utc = buildFacesView(r, 1u, now, 0);
     EXPECT_EQ(utc.lastDayAge, 1);
     EXPECT_EQ(utc.todayTicks, 0);
-    EXPECT_EQ(utc.streak, 0);
+    EXPECT_EQ(utc.streak, 1);   // yesterday's session, still standing
     EXPECT_EQ(utc.weekMask & bit(13u, false), 0u);   // not today in UTC
 
     const FacesView local = buildFacesView(r, 1u, now, 120);

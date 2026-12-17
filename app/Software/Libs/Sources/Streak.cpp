@@ -172,10 +172,21 @@ StreakView computeStreak(const SessionRecord* r, uint16_t n, uint32_t todayDay,
 
     view.todayFull = (view.dayCount > 0u) && (view.days[view.dayCount - 1u].count >= 2u);
 
-    // Consecutive days with at least one session, counting back from today. A
-    // day with two sessions does not extend it twice - it is one day.
+    // Consecutive days with at least one session, counting back. A day with two
+    // sessions does not extend it twice - it is one day.
+    //
+    // Today is allowed to be empty without ending the run: at 07:00 the streak is
+    // yesterday's number, not zero. A wearer on a forty-day run who opens the app
+    // before brushing must not be told they have nothing. The run ends at the first
+    // *whole* day missed, which is the day before yesterday.
+    int32_t start = static_cast<int32_t>(view.dayCount) - 1;
+    if (start >= 0 && view.days[start].count == 0u)
+    {
+        --start;   // today not yet brushed
+    }
+
     uint16_t current = 0u;
-    for (int32_t i = static_cast<int32_t>(view.dayCount) - 1; i >= 0; --i)
+    for (int32_t i = start; i >= 0; --i)
     {
         if (view.days[i].count == 0u)
         {
