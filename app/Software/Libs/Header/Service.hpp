@@ -60,7 +60,12 @@ private:
 
     /// The end-of-session beep. Once per session.
     void notifyDone();
-    void holdBacklight(bool on);
+
+    /// Hold the glass lit, at `brightness` of the kernel's maximum, or hand it
+    /// back to the idle timeout. The brush dims to 60 rather than the maximum:
+    /// the face is watched for two minutes at a time in a bathroom at night, and
+    /// full brightness at arm's length is the one setting that hurts.
+    void holdBacklight(bool on, uint8_t brightness = 100u);
 
     /// The local frame, in minutes east of UTC, derived once from the kernel's
     /// clock and its captured offset, then cached. 0 when it cannot be derived.
