@@ -47,36 +47,44 @@ void SessionFileDevice::ensureDirectory() const
     mFs.mkdir(dir);
 }
 
-std::size_t SessionFileDevice::readAll(char* out, std::size_t cap)
+bool SessionFileDevice::readAll(char* out, std::size_t cap, std::size_t& len)
 {
+    len = 0u;
     if (out == nullptr || cap == 0u)
     {
-        return 0u;
+        return false;
     }
     if (!mFs.exist(kSessionsPath))
     {
-        return 0u;   // nobody has brushed yet: not an error
+        return true;   // nobody has brushed yet: not an error
     }
 
     auto file = mFs.file(kSessionsPath);
     if (!file || !file->open(false))
     {
-        return 0u;
+        return false;   // the file is there but cannot be opened
     }
 
     std::size_t total = 0u;
     while (total < cap)
     {
         std::size_t got = 0u;
-        if (!file->read(out + total, cap - total, got) || got == 0u)
+        if (!file->read(out + total, cap - total, got))
         {
-            break;
+            file->close();
+            len = total;
+            return false;   // a read error is not the end of the file
+        }
+        if (got == 0u)
+        {
+            break;   // end of file
         }
         total += got;
     }
     file->close();
 
-    return total;
+    len = total;
+    return true;
 }
 
 bool SessionFileDevice::writeAll(const char* data, std::size_t len)

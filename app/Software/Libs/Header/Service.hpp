@@ -1,14 +1,14 @@
 /**
  ******************************************************************************
  * @file    Service.hpp
- * @brief   The service process: owns the brushing timer and the session file,
- *          and answers the screen's presses.
+ * @brief   The service process: owns the brushing timer, the session file and
+ *          the CSV export, and answers the screen's presses.
  *
  * The service is the single owner of everything that can be lost: the running
  * timer, the start time, and the one line that records a finished session. The
- * screen never reads a file and never runs a clock; it receives a snapshot.
- ******************************************************************************
- */
+ * screen never reads a file and never runs a clock; it receives a snapshot that
+ * already holds every figure the four faces draw.
+ ******************************************************************************/
 
 #ifndef BRUSH_SERVICE_HPP
 #define BRUSH_SERVICE_HPP
@@ -20,6 +20,7 @@
 #include "SDK/Timer/Timer.hpp"
 
 #include "BrushTimer.hpp"
+#include "Faces.hpp"
 #include "Messages.hpp"
 #include "Session.hpp"
 #include "SessionFileDevice.hpp"
@@ -50,6 +51,26 @@ private:
     /// session: the tick keeps calling this until the timer is cleared.
     void recordSession();
 
+    /// Write the whole session list to kCsvPath as CSV and latch the outcome
+    /// into the snapshot the export face draws.
+    void onExportCsv();
+
+    /// One short vibration for a quadrant the wearer has just started.
+    void notifyQuadrant(uint8_t quadrant);
+
+    /// The end-of-session beep. Once per session.
+    void notifyDone();
+
+    /// The local frame, in minutes east of UTC, derived once from the kernel's
+    /// clock and its captured offset, then cached. 0 when it cannot be derived.
+    int32_t localOffsetMinutes();
+
+    /// Load the session list into the file-static array below. Newest first.
+    uint16_t loadRecords();
+
+    /// Rebuild mFaces when a session was recorded or the local day has changed.
+    void refreshFaces(uint64_t nowEpochSec);
+
     /// Milliseconds on the monotonic kernel clock the timer is driven by.
     uint64_t nowMs();
 
@@ -60,6 +81,22 @@ private:
     brush::BrushTimer      mTimer;
     brush::SessionFileDevice mFile;
     brush::SessionStore    mStore;
+
+    /// The last view the four faces were drawn from, and the local day it was
+    /// built for. Rebuilt on a recorded session or a day change, never per tick.
+    brush::FacesView mFaces;
+    uint32_t         mFacesDay;
+    bool             mFacesValid;
+
+    int32_t mLocalOffset;   ///< cached result of localOffsetMinutes()
+    bool    mOffsetKnown;
+
+    uint8_t mLastQuadrant;  ///< the quadrant the last vibration announced
+    bool    mEndNotified;   ///< the end-of-session beep has fired
+
+    uint8_t  mExportState;  ///< brush::Message::ExportState
+    uint8_t  mExportFail;   ///< brush::Message::ExportFail
+    uint16_t mExportRows;   ///< rows the last successful export wrote
 
     uint64_t mStartedAt;   ///< epoch seconds the current session began at
     bool     mRecorded;    ///< the finished session has been written

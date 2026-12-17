@@ -7,13 +7,26 @@
  * SDK::make_msg gives a reference count of 1 and MessageGuard releases it on
  * scope exit; sendMessage queues the message and takes its own reference. So a
  * message is allocated, filled, sent, and released by the guard - the pattern
- * the SDK's own apps and the sibling Smoke Quit app use.
- ******************************************************************************
- */
+ * the SDK's own apps and the sibling Smoke Quit app use. The vibro and buzzer
+ * requests are the same pattern without the guard, since neither takes a result
+ * worth inspecting.
+ *
+ * PUSHING: the snapshot is the GUI's only input, and the GUI cannot sleep while
+ * messages keep arriving. So a tick pushes only while there is something moving
+ * on screen (Running or Paused); Idle and Done push once, on the transition,
+ * and then stay quiet until the next press. A press, an export, and the end of
+ * a session always push, because those are exactly the moments the face has to
+ * change.
+ ******************************************************************************/
 
 #include "Service.hpp"
 
+#include "SDK/Messages/CommandMessages.hpp"
 #include "SDK/Messages/MessageGuard.hpp"
+
+#include "Csv.hpp"
+#include "CsvFileDevice.hpp"
+#include "Streak.hpp"
 
 #define LOG_MODULE_PRX      "Service"
 #define LOG_MODULE_LEVEL    LOG_LEVEL_INFO
@@ -25,6 +38,23 @@ namespace
 /// while a session runs. The screen shows whole seconds, so four pushes a second
 /// is more than enough and costs one small message each.
 constexpr uint32_t kTickMs = 250u;
+
+/// +-14 h: no real zone is wider, so an offset outside this is a bad clock, and
+/// clamping keeps a nonsense value from moving the day boundary arbitrarily far.
+constexpr int32_t kMaxOffsetMinutes = 840;
+
+/// The end-of-session beep: three 150 ms notes at 66%, 100 ms apart. Five notes
+/// in all (the silences are notes with volume 0), inside the 10 the pool allows.
+constexpr uint32_t kEndBeepMs     = 150u;
+constexpr uint32_t kEndGapMs      = 100u;
+constexpr uint8_t  kEndBeepCount  = 3u;
+constexpr uint8_t  kEndBeepVolume = 66u;
+
+/// The session list as loaded for the faces and for the export. Static rather
+/// than a local: 400 records is about 6 KB, which is more stack than this thread
+/// has to spare, and the service loop is single-threaded so one array is enough.
+brush::SessionRecord sRecords[brush::kSessionWindow];
+
 }  // namespace
 
 Service::Service(SDK::Kernel& kernel)
@@ -34,6 +64,16 @@ Service::Service(SDK::Kernel& kernel)
     , mTimer()
     , mFile(kernel.fs)
     , mStore(mFile)
+    , mFaces()
+    , mFacesDay(0u)
+    , mFacesValid(false)
+    , mLocalOffset(0)
+    , mOffsetKnown(false)
+    , mLastQuadrant(0u)
+    , mEndNotified(false)
+    , mExportState(brush::Message::EXPORT_NONE)
+    , mExportFail(brush::Message::EXPORT_FAIL_NONE)
+    , mExportRows(0u)
     , mStartedAt(0)
     , mRecorded(false)
     , mGUIStarted(false)
@@ -50,8 +90,88 @@ uint64_t Service::nowMs()
     return static_cast<uint64_t>(mKernel.sys.getTimeMs());
 }
 
+int32_t Service::localOffsetMinutes()
+{
+    if (mOffsetKnown)
+    {
+        return mLocalOffset;
+    }
+
+    // Cached from the first ask: the kernel folds the offset captured at init()
+    // into getExpectedLocalTime(), and the answer cannot change for the life of
+    // the process, so asking four times a second would only cost arithmetic.
+    mOffsetKnown  = true;
+    mLocalOffset  = 0;
+
+    const std::time_t utc = mTime.getExpectedUTC();
+    const std::tm     loc = mTime.getExpectedLocalTime(utc);
+
+    const bool derived = (utc >= 0) && (loc.tm_year >= 70) &&
+                         (loc.tm_mon >= 0) && (loc.tm_mon <= 11) &&
+                         (loc.tm_mday >= 1) && (loc.tm_mday <= 31) &&
+                         (loc.tm_hour >= 0) && (loc.tm_hour <= 23) &&
+                         (loc.tm_min >= 0) && (loc.tm_min <= 59);
+
+    if (!derived)
+    {
+        LOG_WARNING("local offset unavailable; using 0 min\n");
+        return 0;
+    }
+
+    const uint64_t u      = static_cast<uint64_t>(utc);
+    const int64_t  utcDay = static_cast<int64_t>(u / 86400u);
+    const int32_t  utcMin = static_cast<int32_t>((u % 86400u) / 60u);
+
+    const int64_t localDay = brush::civilDayIndex(loc.tm_year + 1900,
+                                                  static_cast<uint32_t>(loc.tm_mon) + 1u,
+                                                  static_cast<uint32_t>(loc.tm_mday));
+    const int32_t localMin = loc.tm_hour * 60 + loc.tm_min;
+
+    // Whole days between the two dates plus the difference in minute-of-day:
+    // exact for any offset, since a civil day is exactly 1440 minutes.
+    int32_t off = static_cast<int32_t>(localDay - utcDay) * 1440 + (localMin - utcMin);
+    if (off > kMaxOffsetMinutes)
+    {
+        off = kMaxOffsetMinutes;
+    }
+    if (off < -kMaxOffsetMinutes)
+    {
+        off = -kMaxOffsetMinutes;
+    }
+
+    mLocalOffset = off;
+    LOG_INFO("local offset %d min\n", static_cast<int>(off));
+    return off;
+}
+
+uint16_t Service::loadRecords()
+{
+    return mStore.load(sRecords, brush::kSessionWindow);
+}
+
+void Service::refreshFaces(uint64_t nowEpochSec)
+{
+    const uint32_t today = brush::localDayIndex(nowEpochSec, localOffsetMinutes());
+
+    // A day boundary moves the streak, the week grid's window and lastDayAge on
+    // its own, so the cache is keyed on the local day as well as on "a session
+    // was recorded". Everything else that changes needs no rebuild.
+    if (mFacesValid && today == mFacesDay)
+    {
+        return;
+    }
+
+    const uint16_t n = loadRecords();
+    mFaces      = brush::buildFacesView(sRecords, n, nowEpochSec, localOffsetMinutes());
+    mFacesDay   = today;
+    mFacesValid = true;
+}
+
 void Service::pushState()
 {
+    const uint64_t now = static_cast<uint64_t>(mTime.getExpectedUTC());
+    refreshFaces(now);
+
     auto msg = SDK::make_msg<brush::Message::State>(mKernel);
     if (!msg)
     {
@@ -76,7 +196,89 @@ void Service::pushState()
         s.flags |= brush::Message::FLAG_ENDED_EARLY;
     }
 
+    s.streak     = mFaces.streak;
+    s.todayTicks = mFaces.todayTicks;
+    s.weekMask   = mFaces.weekMask;
+    s.lastHour   = mFaces.lastHour;
+    s.lastMinute = mFaces.lastMinute;
+    s.lastDayAge = mFaces.lastDayAge;
+
+    s.exportState = mExportState;
+    s.exportFail  = mExportFail;
+    s.exportRows  = mExportRows;
+
+    // The Week face prints weekday initials and the GUI has no clock, so the
+    // one piece of calendar information it needs travels with the snapshot.
+    // 1970-01-01 was a Thursday, so day index 0 is weekday 3 in a Monday-first
+    // week and (index + 3) % 7 is the weekday for any local day index.
+    const uint32_t today = brush::localDayIndex(now, localOffsetMinutes());
+    s.weekdayToday = static_cast<uint8_t>((today + 3u) % 7u);
+
     msg.send();
+}
+
+void Service::notifyQuadrant(uint8_t quadrant)
+{
+    if (mLastQuadrant == quadrant)
+    {
+        return;   // never twice for the same quadrant
+    }
+    mLastQuadrant = quadrant;
+
+    auto* msg = mKernel.comm.allocateMessage<SDK::Message::RequestVibroPlay>();
+    if (msg == nullptr)
+    {
+        LOG_WARNING("message pool exhausted; vibration not sent\n");
+        return;
+    }
+
+    msg->notesCount        = 1u;
+    msg->notes[0].effect   = static_cast<uint8_t>(
+        SDK::Message::RequestVibroPlay::Effect::SHARP_CLICK_100);
+    msg->notes[0].pause    = 0u;
+
+    mKernel.comm.sendMessage(msg);
+    mKernel.comm.releaseMessage(msg);
+
+    LOG_INFO("haptic: quadrant %u\n", static_cast<unsigned>(quadrant));
+}
+
+void Service::notifyDone()
+{
+    if (mEndNotified)
+    {
+        return;   // one beep per session, however it ended
+    }
+    mEndNotified = true;
+
+    auto* msg = mKernel.comm.allocateMessage<SDK::Message::RequestBuzzerPlay>();
+    if (msg == nullptr)
+    {
+        LOG_WARNING("message pool exhausted; beep not sent\n");
+        return;
+    }
+
+    uint32_t n = 0u;
+    for (uint8_t i = 0u; i < kEndBeepCount; ++i)
+    {
+        msg->notes[n].time      = kEndBeepMs;
+        msg->notes[n].volume    = kEndBeepVolume;
+        msg->notes[n].frequency = 0u;   // the kernel's own tone
+        ++n;
+        if (i + 1u < kEndBeepCount)
+        {
+            msg->notes[n].time      = kEndGapMs;
+            msg->notes[n].volume    = 0u;   // a silence, not a quiet note
+            msg->notes[n].frequency = 0u;
+            ++n;
+        }
+    }
+    msg->notesCount = n;
+
+    mKernel.comm.sendMessage(msg);
+    mKernel.comm.releaseMessage(msg);
+
+    LOG_INFO("buzzer: end\n");
 }
 
 void Service::onTap()
@@ -89,6 +291,10 @@ void Service::onTap()
             mTimer.start(now);
             mStartedAt = static_cast<uint64_t>(mTime.getExpectedUTC());
             mRecorded  = false;
+            // A new session starts on quadrant 0, which is where the wearer
+            // already is: no vibration for it, and a fresh end-of-session beep.
+            mLastQuadrant = 0u;
+            mEndNotified  = false;
             break;
 
         case brush::TimerState::Running: mTimer.pause(now);  break;
@@ -98,7 +304,9 @@ void Service::onTap()
         // start another one without leaving the face.
         case brush::TimerState::Done:
             mTimer.reset();
-            mRecorded = false;
+            mRecorded     = false;
+            mLastQuadrant = 0u;
+            mEndNotified  = false;
             break;
 
         default:
@@ -114,6 +322,7 @@ void Service::onLongPress()
     if (mTimer.isDone())
     {
         recordSession();
+        notifyDone();
     }
     pushState();
 }
@@ -145,6 +354,54 @@ void Service::recordSession()
              static_cast<unsigned>(rec.elapsedSec),
              static_cast<unsigned>(rec.quadrantsDone),
              rec.endedEarly ? "ended early" : "full");
+
+    // The four faces are one session behind now: the next snapshot reloads.
+    mFacesValid = false;
+}
+
+void Service::onExportCsv()
+{
+    const uint16_t n = loadRecords();
+    mExportRows = 0u;
+
+    if (!mStore.loadOk())
+    {
+        // The list itself is unreadable. That is not an empty history, and it is
+        // not a write problem either: the export never got as far as a file.
+        mExportState = brush::Message::EXPORT_FAIL;
+        mExportFail  = brush::Message::EXPORT_FAIL_NO_SESSIONS;
+        LOG_WARNING("export: failed (%s)\n", "no-sessions");
+        pushState();
+        return;
+    }
+
+    brush::CsvFileDevice out(mKernel.fs);
+    bool ok = out.open();
+    std::size_t wrote = 0u;
+    if (ok)
+    {
+        wrote = brush::writeCsv(sRecords, n, localOffsetMinutes(), out);
+        ok    = (wrote > 0u) && out.close();
+    }
+
+    if (!ok)
+    {
+        // A half-written file must not look like a finished export.
+        out.discard();
+        mExportState = brush::Message::EXPORT_FAIL;
+        mExportFail  = brush::Message::EXPORT_FAIL_WRITE;
+        LOG_WARNING("export: failed (%s)\n", "write");
+        pushState();
+        return;
+    }
+
+    // Zero rows is a valid export: the header alone, and the face says so.
+    mExportState = brush::Message::EXPORT_OK;
+    mExportFail  = brush::Message::EXPORT_FAIL_NONE;
+    mExportRows  = n;
+
+    LOG_INFO("export: wrote %u rows to %s\n", static_cast<unsigned>(n), brush::kCsvPath);
+    pushState();
 }
 
 void Service::run()
@@ -186,6 +443,10 @@ void Service::run()
                     onLongPress();
                     break;
 
+                case brush::Message::EXPORT_CSV:
+                    onExportCsv();
+                    break;
+
                 default:
                     break;
             }
@@ -197,12 +458,35 @@ void Service::run()
         // not a sleep, so this loops about once a second and the tick still fires.
         if (mGUIStarted && mTick.tick())
         {
+            const brush::TimerState before    = mTimer.state();
+            const uint8_t           quadBefore = mTimer.quadrantIndex();
+
             mTimer.tick(nowMs());
-            if (mTimer.isDone())
+
+            const brush::TimerState after = mTimer.state();
+
+            if (after == brush::TimerState::Running || after == brush::TimerState::Paused)
             {
-                recordSession();
+                // Only a running timer can advance the quadrant, and the check
+                // is on the running state so a paused session can never buzz.
+                if (after == brush::TimerState::Running && mTimer.quadrantIndex() != quadBefore)
+                {
+                    notifyQuadrant(mTimer.quadrantIndex());
+                }
+                pushState();
             }
-            pushState();
+            else if (after != before)
+            {
+                // The two minutes are up: record the session, beep once, push
+                // the final snapshot. After this the tick stays quiet until the
+                // wearer presses again.
+                if (after == brush::TimerState::Done)
+                {
+                    recordSession();
+                    notifyDone();
+                }
+                pushState();
+            }
         }
     }
 }

@@ -30,19 +30,44 @@ class MemFile : public SessionFile
 public:
     std::string data;
 
-    std::size_t readAll(char* out, std::size_t cap) override
+    bool readAll(char* out, std::size_t cap, std::size_t& len) override
     {
         const std::size_t n = data.size() < cap ? data.size() : cap;
         if (n > 0u)
         {
             std::memcpy(out, data.data(), n);
         }
-        return n;
+        len = n;
+        return true;
     }
 
     bool writeAll(const char* in, std::size_t len) override
     {
         data.assign(in, len);
+        return true;
+    }
+};
+
+/// A backing file that cannot be read at all, and counts writes so a test can
+/// prove append never rewrote what it could not read.
+class BrokenFile : public SessionFile
+{
+public:
+    int writes = 0;
+
+    bool readAll(char* out, std::size_t cap, std::size_t& len) override
+    {
+        (void)out;
+        (void)cap;
+        len = 0u;
+        return false;
+    }
+
+    bool writeAll(const char* in, std::size_t len) override
+    {
+        (void)in;
+        (void)len;
+        ++writes;
         return true;
     }
 };
@@ -313,4 +338,22 @@ TEST(session, an_empty_store_loads_nothing)
     SessionRecord out[4];
     EXPECT_EQ(store.load(out, 4u), 0);
     EXPECT_EQ(store.count(), 0);
+    EXPECT_TRUE(store.loadOk());   // absent is empty, not unreadable
+}
+
+TEST(session, an_unreadable_file_is_not_an_empty_one)
+{
+    // The export face has to tell these apart: an empty history is a valid
+    // export, an unreadable list is a failure with its own reason.
+    BrokenFile   file;
+    SessionStore store(file);
+
+    SessionRecord out[4];
+    EXPECT_EQ(store.load(out, 4u), 0);
+    EXPECT_EQ(store.loadOk(), false);
+
+    // And append refuses rather than rewriting what it could not read: a failed
+    // read looks like an empty file, and rewriting that would drop the history.
+    EXPECT_EQ(store.append(rec(10ull, 120u, 4u, false)), false);
+    EXPECT_EQ(file.writes, 0);
 }

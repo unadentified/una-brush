@@ -40,6 +40,7 @@ namespace Message
 constexpr SDK::MessageType::Type REQUEST_STATE = 0x00000001;  // "send me the current snapshot"
 constexpr SDK::MessageType::Type TAP           = 0x00000002;  // start / pause / resume
 constexpr SDK::MessageType::Type LONG_PRESS    = 0x00000003;  // end the session early
+constexpr SDK::MessageType::Type EXPORT_CSV    = 0x00000004;  // write sessions.csv, report back
 
 // --- Service -> GUI ---
 constexpr SDK::MessageType::Type STATE = 0x00000010;
@@ -47,6 +48,20 @@ constexpr SDK::MessageType::Type STATE = 0x00000010;
 enum StateFlags : uint8_t {
     FLAG_ENDED_EARLY = 1 << 0,  // the session was ended before the two minutes were up
     FLAG_DONE        = 1 << 1,  // the timer reached Done (full or early)
+};
+
+/// What the last export did. Latched: it stays on the face until the next
+/// export, so a redraw (or a REQUEST_STATE) does not have to remember it.
+enum ExportState : uint8_t {
+    EXPORT_NONE = 0,  // nothing has been exported this run
+    EXPORT_OK   = 1,  // sessions.csv holds the whole list
+    EXPORT_FAIL = 2,  // see exportFail
+};
+
+enum ExportFail : uint8_t {
+    EXPORT_FAIL_NONE          = 0,
+    EXPORT_FAIL_NO_SESSIONS   = 1,  // the session list could not be read at all
+    EXPORT_FAIL_WRITE         = 2,  // the file could not be opened or written
 };
 
 struct RequestState : public SDK::MessageBase
@@ -67,13 +82,23 @@ struct LongPress : public SDK::MessageBase
 };
 static_assert(sizeof(LongPress) <= 216, "LongPress exceeds the message pool");
 
+struct ExportCsv : public SDK::MessageBase
+{
+    ExportCsv() : SDK::MessageBase(EXPORT_CSV) {}
+};
+static_assert(sizeof(ExportCsv) <= 216, "ExportCsv exceeds the message pool");
+
 /**
- * @brief Everything the stub screen draws, pre-computed by the service.
+ * @brief Everything the four faces draw, pre-computed by the service.
  *
  * Numbers, not a clock: the screen never asks what time it is and never
  * subtracts, so a slow or drifting watch clock cannot make two figures on the
- * same screen disagree. The later faces card extends this struct; the stub only
- * reads elapsedMs.
+ * same screen disagree. The Today/Week/Export figures come from
+ * brush::buildFacesView, the export ones from the last export the service ran.
+ *
+ * The first six fields are the stub screen's; they keep their order and their
+ * meaning. The rest were appended for the later faces, so a screen that predates
+ * them still reads the fields it knows.
  */
 struct State : public SDK::MessageBase
 {
@@ -85,6 +110,29 @@ struct State : public SDK::MessageBase
     uint32_t elapsedMs;      // paused time excluded
     uint32_t remainingMs;    // to the end of the two minutes; 0 when Done
 
+    uint16_t streak;         // consecutive days ending today; 0 when today has none
+    uint8_t  todayTicks;     // bit0 a session today, bit1 one of them in the evening
+    uint32_t weekMask;       // 28 bits over 14 days, oldest first: 2i morning, 2i+1 evening
+    uint8_t  lastHour;       // local hour of the newest session (0 when there is none)
+    uint8_t  lastMinute;     // local minute of the newest session
+    uint8_t  lastDayAge;     // 0 today, 1 yesterday, 255 no recent session
+    uint8_t  exportState;    // ExportState
+    uint8_t  exportFail;     // ExportFail, meaningful when exportState == EXPORT_FAIL
+    uint16_t exportRows;     // rows written by the last successful export
+
+    /**
+     * @brief The weekday of today, 0 = Monday .. 6 = Sunday.
+     *
+     * The GUI has no clock and must not do date arithmetic, but the Week face
+     * has to print the initial of each of its 14 rows. The service already
+     * computes the local day index (days since 1970-01-01, a Thursday), so the
+     * weekday is (dayIndex + 3) % 7: index 0 is Thursday, which is 3 in a
+     * Monday-first week. Day i of the Week grid, counting back from today, is
+     * then (weekdayToday + i + 1) % 7 - the +1 is the 14-day grid's offset,
+     * since 14 is a whole number of weeks and day 13 is today.
+     */
+    uint8_t  weekdayToday;
+
     State()
         : SDK::MessageBase(STATE)
         , timerState(0)
@@ -93,6 +141,16 @@ struct State : public SDK::MessageBase
         , flags(0)
         , elapsedMs(0)
         , remainingMs(0)
+        , streak(0)
+        , todayTicks(0)
+        , weekMask(0)
+        , lastHour(0)
+        , lastMinute(0)
+        , lastDayAge(0)
+        , exportState(EXPORT_NONE)
+        , exportFail(EXPORT_FAIL_NONE)
+        , exportRows(0)
+        , weekdayToday(0)
     {
     }
 };

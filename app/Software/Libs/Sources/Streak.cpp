@@ -61,6 +61,19 @@ std::size_t formatCivil(int64_t year, uint32_t month, uint32_t dom, char* tmp)
 
 }  // namespace
 
+int64_t civilDayIndex(int32_t year, uint32_t month, uint32_t day)
+{
+    // days_from_civil: the same era shift formatDay undoes, run the other way.
+    const int64_t  y   = static_cast<int64_t>(year) - ((month <= 2u) ? 1 : 0);
+    const int64_t  era = (y >= 0 ? y : y - 399) / 400;
+    const uint32_t yoe = static_cast<uint32_t>(y - era * 400);                      // [0, 399]
+    const uint32_t mp  = (month > 2u) ? (month - 3u) : (month + 9u);               // [0, 11]
+    const uint32_t doy = (153u * mp + 2u) / 5u + day - 1u;                         // [0, 365]
+    const uint32_t doe = yoe * 365u + yoe / 4u - yoe / 100u + doy;                 // [0, 146096]
+
+    return era * 146097 + static_cast<int64_t>(doe) - kEpochShiftDays;
+}
+
 uint32_t localDayIndex(uint64_t epochSec, int32_t offsetMinutes)
 {
     // An instant before 1970 minus a negative offset would go below zero; the
