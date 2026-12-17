@@ -109,13 +109,13 @@ constexpr int32_t kNameW = 200;
 /// The action key: a capsule sunk into the dial with a four-pixel lip beneath it,
 /// the way a keycap reads on a physical panel. Sized for the widest label
 /// ("RESUME"), because a key that changes width each state looks broken.
-constexpr int32_t kKeyX    = 68;
-constexpr int32_t kKeyY    = 164;
-constexpr int32_t kKeyW    = 104;
-constexpr int32_t kKeyH    = 30;
-constexpr int32_t kKeyR    = 15;
+constexpr int32_t kKeyX    = 77;
+constexpr int32_t kKeyY    = 167;
+constexpr int32_t kKeyW    = 86;
+constexpr int32_t kKeyH    = 26;
+constexpr int32_t kKeyR    = 13;
 
-constexpr int32_t kLegendY = 166;
+constexpr int32_t kLegendY = 171;
 constexpr int32_t kLegendX = 20;
 constexpr int32_t kLegendW = 200;
 
@@ -423,7 +423,7 @@ void MainScreen::buildTimer()
 
     mKeyLip  = Draw::box(mRoot, kKeyX, kKeyY + 5, kKeyW, kKeyH, kDialEdge, kKeyR);
     mKeyFace = Draw::box(mRoot, kKeyX, kKeyY, kKeyW, kKeyH, Col::TEAL, kKeyR);
-    mLegend  = Draw::label(mRoot, &brush_18, "START", kLegendX, kLegendY, kLegendW,
+    mLegend  = Draw::label(mRoot, &brush_14, "START", kLegendX, kLegendY, kLegendW,
                            LV_TEXT_ALIGN_CENTER, Col::WHITE);
 }
 
