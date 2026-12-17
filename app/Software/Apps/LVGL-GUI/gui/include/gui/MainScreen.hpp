@@ -1,10 +1,16 @@
 /**
  ******************************************************************************
  * @file    MainScreen.hpp
- * @brief   The one screen this card draws: a single centred label.
+ * @brief   The four faces: Timer, Today, Week, Export.
  *
- * No ring, no faces, no streaks - those are the faces card. This screen exists
- * so the GUI process links and the service has something to push to.
+ * One screen object holds every face's widgets and shows the one the model
+ * names. Nothing is created or destroyed on a face change: LVGL objects are
+ * static storage on the watch, and a face walk has to be free of allocation.
+ *
+ * The screen is a pure view. It reads the model's last snapshot and never asks
+ * the service anything except the export request and the two button actions the
+ * model sends - so the ring on the Timer face can never disagree with the
+ * countdown beside it.
  ******************************************************************************
  */
 
@@ -15,7 +21,7 @@
 
 #include "lvgl.h"
 
-class Model;
+#include "gui/Model.hpp"
 
 class MainScreen
 {
@@ -25,17 +31,62 @@ public:
 
     lv_obj_t* root() const { return mRoot; }
 
-    /// Re-read the model's snapshot into the label.
+    /// Re-read the model's snapshot and draw whichever face is in view.
     void redraw();
 
 private:
     static void keyEventCb(lv_event_t* e);
     void onKey(uint8_t code);
 
+    void buildTimer();
+    void buildToday();
+    void buildWeek();
+    void buildExport();
+
+    void drawTimer();
+    void drawToday();
+    void drawWeek();
+    void drawExport();
+
+    /// LOG_INFO the face's drawn state, but only when the line changed: a
+    /// running session redraws four times a second and the log is the test
+    /// surface, so an unchanged line must not be repeated.
+    void logLine(const char* line);
+
+    void showTimer(bool show);
+    void showToday(bool show);
+    void showWeek(bool show);
+    void showExport(bool show);
+
     Model&    mModel;
     lv_obj_t* mRoot;
-    lv_obj_t* mLabel;
-    char      mBuf[24];
+
+    // --- Timer face ---------------------------------------------------------
+    lv_obj_t* mRingTrack[4];   ///< the dim quadrant track
+    lv_obj_t* mRingFill[4];    ///< finished / in-progress quadrant
+    lv_obj_t* mQuadrantName;   ///< "Upper right", "Ended early", ...
+    lv_obj_t* mCountdown;      ///< M:SS, the biggest thing on the glass
+    lv_obj_t* mLegend;         ///< the one action that works right now
+
+    // --- Today face ---------------------------------------------------------
+    lv_obj_t* mTodayTitle;
+    lv_obj_t* mMorningLabel;
+    lv_obj_t* mEveningLabel;
+    lv_obj_t* mMorningTick;
+    lv_obj_t* mEveningTick;
+    lv_obj_t* mStreak;
+    lv_obj_t* mTodayState;   ///< "Not yet today" / "Last 07:12" / "Yesterday 21:40"
+
+    // --- Week face ----------------------------------------------------------
+    lv_obj_t* mWeekTitle;
+    lv_obj_t* mWeekInitial[14];
+    lv_obj_t* mWeekTick[28];
+
+    // --- Export face --------------------------------------------------------
+    lv_obj_t* mExportTitle;
+    lv_obj_t* mExportState;
+
+    char mLastLog[80];   ///< the last line logged, so a redraw can stay quiet
 };
 
 #endif  // GUI_MAINSCREEN_HPP

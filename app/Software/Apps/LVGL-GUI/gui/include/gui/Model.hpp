@@ -4,11 +4,30 @@
  * @brief   GUI-side state: the link to the service process and to the screen.
  *
  * The model holds the last snapshot the service pushed, forwards it to the
- * screen, and turns the four button codes into the two actions the contract has.
- * It owns no timer: the long press is the only timing here, and it is measured
- * between the press and release codes the SDK already sends (Button.hpp: "Long
- * press is not a code of its own: a screen derives it from the press/release
- * pair with its own timing").
+ * screen, and turns the four button codes into the actions this card's control
+ * map has. It also owns which face is in view: the face is a property of what
+ * the wearer is looking at, not of the timer, so the service neither knows nor
+ * needs to know which one is on the glass - and the session keeps running while
+ * another face is shown.
+ *
+ * CONTROL MAP (product decision, implemented here and nowhere else):
+ *   R1 short          start / pause / resume, and clear a finished session
+ *                     (the service's onTap already does all four)
+ *   R2 held >= 600 ms end the session early while Running or Paused; exit the
+ *                     app when Idle or Done (there is nothing to end)
+ *   L1                previous face   L2  next face, over Timer, Today, Week,
+ *                     Export, wrapping
+ *
+ * BUTTON TIMING, and the bug this file was rewritten to fix: the kernel sends
+ * press -> click -> release for one physical press. A screen that acts on both
+ * the click code and the release code therefore fires twice, and the session
+ * started and was paused again inside the same press. So a click that arrives
+ * while its own press is still down is swallowed: the release carries the hold
+ * duration and is the only edge that acts. A click with no press before it (a
+ * synthesised click) is still a short press, which keeps the mapping total.
+ *
+ * A long press is not a code of its own (Button.hpp): it is measured between
+ * the press and the release, and the screen owns the timing.
  ******************************************************************************
  */
 
@@ -29,6 +48,17 @@ class Model : public SDK::Interface::IGuiLifeCycleCallback,
               public SDK::Interface::ICustomMessageHandler
 {
 public:
+    /// The four faces, in the order L2 walks them. The value is an index, so
+    /// wrapping is arithmetic and the count is the wrap modulus.
+    enum class Face : uint8_t
+    {
+        Timer = 0,
+        Today,
+        Week,
+        Export,
+        Count,
+    };
+
     Model();
 
     /// The screen that receives model events. Exactly one is bound at a time.
@@ -37,16 +67,25 @@ public:
     /// Exit the application.
     void exitApp();
 
-    /// One button code, as the kernel delivers it. Acts on the press/release
-    /// pair for the click, so a short press fires once and a long press ends
-    /// the session instead.
+    /// One button code, as the kernel delivers it. See the control map above.
     void keyEvent(uint8_t code);
 
     /// Ask the service for the current snapshot (on start, resume, screen open).
     void requestState();
 
+    /// Ask the service to write sessions.csv. Sent on entering the Export face,
+    /// so the file matches what the wearer is looking at when they ask for it.
+    void requestExport();
+
     const brush::Message::State& state() const { return mState; }
     bool haveState() const { return mHaveState; }
+
+    Face face() const { return mFace; }
+
+    /// True between entering the Export face and the snapshot that answers the
+    /// request: the face's waiting state, so "Exporting..." is never a guess
+    /// about a latched result from an earlier visit.
+    bool exportPending() const { return mExportPending; }
 
 protected:
     MainScreen* mScreen;   ///< The screen on display
@@ -62,16 +101,34 @@ protected:
     bool customMessageHandler(SDK::MessageBase* message) override;
 
 private:
+    /// Which button a code belongs to, and which edge of it the code is.
+    enum class Edge : uint8_t { Press, Click, Release };
+    enum class Key : uint8_t { L1 = 0, L2, R1, R2, Count };
+
+    /// What one button is doing: down since pressMs, or not.
+    struct KeyState
+    {
+        bool     down    = false;
+        uint32_t pressMs = 0;
+    };
+
     void tap();
     void longPress();
+    static bool decodeKey(uint8_t code, Key& key, Edge& edge);
+    void setFace(Face face);
+    void prevFace();
+    void nextFace();
+    void onShortPress(Key key);
+    void onLongPress(Key key);
 
     const SDK::Kernel&        mKernel;      ///< The GUI process's kernel interface
     brush::Message::State     mState;       ///< Copied out of the last STATE message
     bool                      mHaveState;
 
-    bool     mPressed;        ///< a press code is down and not yet released
-    bool     mReleaseHandled; ///< the release already fired; the click behind it must not
-    uint32_t mPressMs;        ///< monotonic ms at the press
+    Face        mFace;            ///< The face in view
+    bool        mExportPending;   ///< an EXPORT_CSV is in flight
+
+    KeyState    mKeys[static_cast<uint8_t>(Key::Count)];
 };
 
 #endif  // GUI_MODEL_HPP
