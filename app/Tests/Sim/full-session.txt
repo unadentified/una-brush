@@ -1,0 +1,71 @@
+# Brush: one complete two-minute session, from an empty history to a recorded
+# one.
+#
+# seed: none
+#
+# The run proves the whole chain the card is about: the empty Today copy before
+# any session exists, R1 starting the timer (a single press must not be seen as
+# a start followed by a pause - the press -> click -> release sequence fires
+# once), each quadrant transition's haptic, the end-of-session beep, the record
+# the service wrote, the summary the Timer face shows for a full session, and
+# finally that Today reads back the session that was just recorded.
+#
+# Timing: the GUI takes one key code per frame at 10 fps, so a press/release
+# pair lands a frame or two after its script line. The session therefore lasts
+# 120 s of timer time starting ~3.3 s into the run, and every assertion below
+# sits at least a second away from a boundary it could straddle.
+#
+# The expect lines are taken from a real run. Two layers are asserted, because
+# two different things can go wrong: the app has to decide to pulse, and the
+# kernel has to be handed the pulse.
+#
+#   haptic: quadrant N            the service's decision to pulse (its own log)
+#   buzzer: end                   the service's decision to beep (its own log)
+#   play(melody[1])               the SDK's mock vibro was handed a melody
+#   effect=4, loop=0              ... and it is SHARP_CLICK_100, not a guess
+#   melody[5]                     the SDK's mock buzzer was handed the beep
+#   session: 120 s, 4 quadrants, full   the record written to sessions.jsonl
+#   face Timer summary ...        the face's own drawn state
+#   face Today ...                the face reading that record back
+#
+# The clock is pinned (UNA_SIM_NOW_EPOCH, see tools/sim-test.sh) to a Monday
+# evening, so "today" does not move under the run and the readback can assert
+# real values: one evening session, streak 1. The exact clock in `last=` is the
+# session's start, which depends on how fast the first frames come up, so it is
+# deliberately left out of the assertion.
+#
+# expect: face Timer idle
+# expect: face Today 'Not yet today' last=-
+# expect: face Timer q=0 'Upper left' 2:00
+# expect: haptic: quadrant 1
+# expect: haptic: quadrant 2
+# expect: haptic: quadrant 3
+# expect: face Timer q=1 'Upper right' 1:0
+# expect: buzzer: end
+# expect: play(melody[1])
+# expect: effect=4, loop=0
+# expect: melody[5]
+# expect: session: 120 s, 4 quadrants, full
+# expect: face Timer summary 'Full session' 2:00 4/4
+# expect: face Today morning=0 evening=1 streak=1 last=
+
+1000 screenshot boot
+
+# Today before any session: the empty copy, and no last-session time invented.
+1300 click L2
+2300 screenshot today_empty
+
+# Back to the Timer face with L1 (previous face), then start.
+3100 click L1
+3300 press R1
+3400 release R1
+3900 screenshot started
+
+# Let all four quadrants run out. The session ends when the timer folds into
+# Done, which is 120 s after the release above.
+124500 screenshot summary
+
+# Today now: one tick, streak 1, and the session's own time.
+125000 click L2
+126500 screenshot today_after
+127200 exit
