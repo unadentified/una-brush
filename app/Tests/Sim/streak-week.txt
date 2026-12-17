@@ -24,22 +24,21 @@
 2700 click L2
 3700 screenshot week_before
 
-# Start a session and end it at once: the point is the RECORD, not the two
-# minutes. R2 held past the app's long-press threshold ends it early.
+# Start a session and stop it at once: the point is the RECORD, not the two
+# minutes. BACK is a short R2 - a hold would leave the app.
 4500 press R1
 4600 release R1
-6000 press R2
-7100 release R2
+9000 press R2
+9100 release R2
 
 # The face in view is still Week, so its redraw after the snapshot IS the
-# "after" frame: same grid, today's evening now lit.
-8200 screenshot week_after
+# "after" frame: same grid, today's evening now a dot.
+10000 screenshot week_after
 
-# Week -> Export -> Timer (the summary) -> Today. Counted from the known face,
-# not assumed: walking two presses from Week lands on Today via the wrap.
-8900 click L2
-9600 click L2
-10300 screenshot summary
-11000 click L2
-12000 screenshot today_after
-12800 exit
+# Week -> Menu -> Timer (the summary) -> Today.
+10600 click L2
+11300 click L2
+12200 screenshot summary
+13000 click L2
+13900 screenshot today_after
+14600 exit

@@ -10,21 +10,21 @@
  * and two bounds apply to its measured width:
  *     the visible circle   width <= 2 * sqrt(108^2 - y^2)
  *     the ring's inner edge width <= 2 * sqrt(96^2 - y^2)
- * The second is the one that matters: the Timer's ring sits at radius 100 with
- * a 6 px stroke, so its inner edge is 97 and no glyph may reach it. The numbers
- * in the comments below are those two bounds at each block's band, and the
- * measured width of the widest string the block can show - measured from the
- * generated faces' own glyph advances (lv_font_conv's adv_w / 16), not guessed.
+ * The second is the one that matters on the Timer face: its ring sits at radius
+ * 100 with a 6 px stroke, so its inner edge is 97 and no glyph may reach it.
  *
- * The countdown's widest string is "2:00" (every digit has the same advance),
- * not "0:00": at 72 px it measures 146.8 px of ink and 157.3 px of advance.
+ * PALETTE. One accent, one plate, black everywhere else. The panel quantises to
+ * a 4x4x4 cube, so every colour below is a step of that cube and there are no
+ * gradients: depth is one navy step, never a blend.
  *
  * FONTS. Only Montserrat 14 is compiled into LVGL, so the app ships three of
  * its own faces generated from Poppins-Medium.ttf by the SDK's asset generator
  * (assets/assets.json -> the generated .c files in assets/fonts, committed):
  *     brush_time_72  0x30-0x3A  digits and ':' at 72 px - the countdown
- *     brush_18       0x20-0x7E  18 px - headings, the quadrant name, legends
- *     brush_14       0x20-0x7E  14 px - detail lines, the Week grid
+ *     brush_18       0x20-0x7E  18 px - headings, the zone name, the streak
+ *     brush_14       0x20-0x7E  14 px - secondary text, hints, the week grid
+ * There is no 20 px face: the brief's 20 px minimum for secondary text is met by
+ * brush_18 where the band allows it and by brush_14 where it does not.
  ******************************************************************************
  */
 
@@ -62,22 +62,23 @@ constexpr int32_t kCy = 120;
 constexpr int32_t kRingRadius = 100;
 constexpr int32_t kRingWidth  = 6;
 
-/// The arc each quadrant owns, in TouchGFX degrees (0 = 12 o'clock, clockwise).
+/// The arc each 30 s zone owns, in degrees (0 = 12 o'clock, clockwise).
 /// Upper left, upper right, lower left, lower right - the brief's q0..q3, whose
 /// order is not the ring's clockwise order past q1.
 constexpr int32_t kArcStart[4] = {270, 0, 180, 90};
 
-// --- Deep Current's palette ------------------------------------------------
-/// The direction: a recessed instrument dial whose ring is the countdown. Depth
-/// is made from two navy steps, not a gradient, because the panel quantises to a
-/// 4x4x4 cube and a gradient would band into stripes that look like a fault.
+// --- The palette -----------------------------------------------------------
+/// One accent (ink), one secondary step of the same hue (mist), one plate navy,
+/// and the panel's own top grey for text. Nothing else: a second hue is what
+/// made the old screens disagree with each other.
 constexpr uint32_t kDialNavy = 0x000040;   ///< plate behind the dial
-constexpr uint32_t kDialEdge = 0x004040;   ///< the plate's rim, and the spent ring
-constexpr uint32_t kInk      = 0x00C0C0;   ///< live, complete, cyan
-constexpr uint32_t kMist     = 0x80C0C0;   ///< secondary ink, a paler cyan
+constexpr uint32_t kDialEdge = 0x004040;   ///< the spent ring, the plate's rim
+constexpr uint32_t kInk      = 0x00C0C0;   ///< live: finished zones, marks
+constexpr uint32_t kMist     = 0x80C0C0;   ///< secondary ink: names, hints
+constexpr uint32_t kOpen     = 0x808080;   ///< grey: an unfinished mark
 
-/// Twelve graduations, every 30 degrees, drawn in the 5 px between the dial face
-/// (r86) and the plate's edge (r91). {x1, y1, x2, y2}, absolute on the glass.
+/// Twelve graduations, every 30 degrees, in the 5 px between the dial face (r86)
+/// and the plate's edge (r91). {x1, y1, x2, y2}, absolute on the glass.
 constexpr int16_t kTickSeg[12][4] = {
     {120, 34, 120, 29}, {163, 46, 166, 41}, {194, 77, 199, 74}, {206, 120, 211, 120},
     {194, 163, 199, 165}, {163, 194, 166, 199}, {120, 206, 120, 211}, {77, 194, 74, 199},
@@ -87,7 +88,7 @@ constexpr int16_t kTickSeg[12][4] = {
 /// Four dots across the top say how many faces there are and which one is in
 /// view; a chevron each side says the left-hand buttons move between them.
 /// At y = 34 the dots' ink spans x 99..141 (r 88.5) and each chevron x 82..158
-/// (r 91.8), inside radius 96; check-circles.py is the authority, not this sum.
+/// (r 91.8), inside radius 96; check-circles.py is the authority.
 constexpr int32_t kPagerY       = 34;
 constexpr int32_t kPagerPitch   = 14;
 constexpr int32_t kPagerDotR    = 3;
@@ -95,126 +96,101 @@ constexpr int32_t kChevronUpX   = 88;
 constexpr int32_t kChevronDownX = 152;
 
 // --- Timer face bands ------------------------------------------------------
-/// Quadrant name: box y 50..72, h 22 (brush_18), band y = 59.
-///   width <= 2*sqrt(108^2 - 59^2) = 180.9,  <= 2*sqrt(96^2 - 59^2) = 151.5
-///   widest string "Ended early" = 106.3 measured (advance 106.8)
+/// Zone name: box y 50..72, h 22 (brush_18), band y = 59.
+///   width <= 2*sqrt(108^2-59^2) = 180.9, <= 2*sqrt(96^2-59^2) = 151.5
+///   widest "Upper right" = 93.7 measured, "Ended early" = 106.3
 constexpr int32_t kNameY = 50;
 constexpr int32_t kNameX = 20;
 constexpr int32_t kNameW = 200;
 
-/// Legend: box y 166..188, h 22 (brush_18), band y = 57.
-///   width <= 183.5 (r108), <= 154.5 (r96)
-///   widest string "RESUME" = 72.4 measured; the legend names the action, never
-///   the button: "R1 start" made a wearer ask what R1 was.
-/// The action key: a capsule sunk into the dial with a four-pixel lip beneath it,
-/// the way a keycap reads on a physical panel. Sized for the widest label
-/// ("RESUME"), because a key that changes width each state looks broken.
-constexpr int32_t kKeyX    = 77;
-constexpr int32_t kKeyY    = 167;
-constexpr int32_t kKeyW    = 86;
-constexpr int32_t kKeyH    = 26;
-constexpr int32_t kKeyR    = 13;
-
-constexpr int32_t kLegendY = 171;
-constexpr int32_t kLegendX = 20;
-constexpr int32_t kLegendW = 200;
-
 /// Countdown: brush_time_72's line height is 54, so the box is y 93..147 and the
-/// band is y = 0 - the block is exactly centred on the glass.
-///   width <= 216.0 (r108), <= 192.0 (r96)
-///   widest string "2:00" = 146.8 ink / 157.3 advance measured
-/// Its farthest ink corner sits at radius 78.2, i.e. 19 px inside the ring's
-/// inner edge.
+/// block is centred on the glass. "2:00" measures 146.8 px of ink, 19 px inside
+/// the ring's inner edge.
 constexpr int32_t kCountX = 20;
 constexpr int32_t kCountW = 200;
 
+/// The state line under the digits (brush_14, h 19): box y 150..169, band y 49.
+///   <= 2*sqrt(96^2-49^2) = 165 wide; "12-day streak" = 86, "PAUSED" = 48.
+constexpr int32_t kStateLineY = 150;
+
+/// The button hints. They are BESIDE the physical buttons rather than in the
+/// middle of the dial: the action is on SELECT and the way out is BACK, and a
+/// centred pill told the wearer neither. Bands are computed at each box's bottom
+/// row - SELECT's box ends at y 57 (band 63, half-width 72 -> x 48..192), BACK's
+/// ends at y 197 (band 77, half-width 57 -> x 63..177) - and both sit inside.
+constexpr int32_t kHintSelectX = 130;
+constexpr int32_t kHintSelectW = 62;    ///< x 130..192
+constexpr int32_t kHintSelectY = 38;
+constexpr int32_t kHintBackX   = 120;
+constexpr int32_t kHintBackW   = 57;    ///< x 120..177
+constexpr int32_t kHintBackY   = 178;
+
 // --- Today face bands ------------------------------------------------------
-// The band y of every block below is measured from the simulator's own render
-// (check-circles.py's ink rows), not worked out from the box: the ink sits a
-// little above the box's centre in each face.
-/// Title "Today": box y 52..74, ink rows 56..73, band y = 55.
-///   <= 185.9 / <= 157.4;  widest "Today" = 57.0 measured
+/// Measured from the simulator's own render (check-circles.py's ink rows).
+/// Title "Today": box y 52..74, band y = 55; "Today" = 57.0 wide.
 constexpr int32_t kTodayTitleY = 52;
 
-/// Morning / Evening rows: box h 22, pitch 32 from y = 84.
-///   morning  ink rows 87..105, band y = 24: <= 210.8 / <= 186.2
-///            "Morning" = 72.4 measured
-///   evening  ink rows 119..137, band y = 8:  <= 215.3 / <= 191.2
-///            "Evening" = 53.8 measured
-/// The tick's 10 px dot sits at x 153..163, beyond the right-aligned word, so
-/// the band's whole ink is still only 98 / 93 px wide. Both rows are drawn on
-/// every Today snapshot; an unfilled half-day is GRAY_DARK, not absent.
-/// Right-aligned so the two words end on the same edge with the tick beyond it.
-constexpr int32_t kRowX = 40;
-constexpr int32_t kRowW = 100;
+/// Morning / Evening rows: box h 22, pitch 32 from y = 84, right-aligned so the
+/// two words end on one edge with the mark beyond it.
+///   morning band y = 24: <= 186.2 wide; "Morning" = 72.4
+///   evening band y = 8:  <= 191.2 wide; "Evening" = 53.8
+constexpr int32_t kRowX     = 40;
+constexpr int32_t kRowW     = 100;
 constexpr int32_t kMorningY = 84;
 constexpr int32_t kEveningY = 116;
-constexpr int32_t kTickCx = 158;
-constexpr int32_t kMorningTickCy = 96;
-constexpr int32_t kEveningTickCy = 128;
 
-/// Streak: box y 148..170, ink rows 152..164, band y = 38.
-///   <= 201.8 / <= 175.9;  widest "Streak 65535" = 119.0 measured
+/// The marks: a 16 px check or a 9 px ring, centred at x 158.
+///   at y 96 (band 24) the outer edge is x 166, well inside 186;
+///   at y 128 (band 8) it is inside 191.
+constexpr int32_t kMarkCx        = 158;
+constexpr int32_t kMorningMarkCy = 96;
+constexpr int32_t kEveningMarkCy = 128;
+
+/// Streak: box y 148..170, band y = 38; "365-day streak" = 96 wide, <= 175.9.
 constexpr int32_t kStreakY = 148;
 
-/// The one state line (brush_14, h 19): box y 172..191, band y = 61..63.
-/// It is the widest-band case, the empty copy "Not yet today" with its
-/// descender, that fixes the bound: y = 63 -> <= 174.7 / <= 144.0 ("Last
-/// 07:12" sits at y = 61, where the bounds are 177.6 / 147.4).
-///   widest "No recent session" = 123.3 measured
-///   "Yesterday 21:40" = 114.2, "Not yet today" = 93.6, "Last 07:12" = 70.6
-/// One label, four states: nothing recorded today, the last session's clock,
-/// its day, or nothing in the window. At the widest string the ink's corners
-/// reach radius 90.7 (half-width 61.7, lowest ink row 186), inside the 96.
-constexpr int32_t kStateY = 172;
+/// The state line (brush_14, h 19): box y 172..191, band y 61..63.
+///   <= 144.0 wide at the widest band; "Yesterday 20:30" = 96, "No brushes yet" = 92.
+constexpr int32_t kTodayStateY = 172;
 
 // --- Week face bands -------------------------------------------------------
-/// Title "Week": box y 36..58, band y = 73.
-///   <= 159.2 / <= 124.7;  widest "Week" = 50.3 measured
+/// Title "Week": box y 36..58, band y 73; "Week" = 50.3 wide, <= 124.7.
 constexpr int32_t kWeekTitleY = 36;
 
-/// The grid: seven rows per column, 14 days. brush_14's line height is 19 and
-/// the pitch is 20, so row i is the box y = 58 + 20i (h 19).
-///   row 0  y = 44.5: <= 195.8 / <= 170.4
-///   row 6  y = 67.5: <= 168.6 / <= 136.5   <- the binding row
-/// The grid starts at 58 rather than lower because the 7th row's tick dots are
-/// the lowest ink on the glass: at row 6 the outermost dot (180, 188, r 3)
-/// measures radius 93.7, inside the 96 the ring would occupy.
-/// A row is one initial (widest glyph "W" = 14.0 measured, well inside both
-/// bounds) plus two 3 px tick dots, which are shapes, not glyphs.
-constexpr int32_t kWeekGridY   = 58;
-constexpr int32_t kWeekRowPitch = 20;
-constexpr int32_t kWeekLeftX   = 62;    ///< left column initial box (w 16)
-constexpr int32_t kWeekRightX  = 142;   ///< right column initial box (w 16)
-constexpr int32_t kWeekInitW   = 16;
-constexpr int32_t kWeekDotR    = 3;
+/// AM / PM column headers (brush_14, h 19): box y 58..77, band y 52.5.
+///   <= 2*sqrt(96^2-52.5^2) = 160.8 wide; "AM" = 20, the pair spans x 112..168.
+constexpr int32_t kWeekHeaderY = 58;
+constexpr int32_t kWeekAmCx    = 122;
+constexpr int32_t kWeekPmCx    = 158;
 
-// --- Export face bands -----------------------------------------------------
-/// Title "Export": box y 86..108, band y = 23.
-///   <= 211.0 / <= 186.4;  widest "Export" = 55.1 measured
-constexpr int32_t kExportTitleY = 86;
+/// Seven rows, pitch 18 from y 76: the last row's box ends at 200 (band 80,
+/// half-width 53 -> x 67..173), so the day initial sits at x 70 and the evening
+/// column's marks end at 161. Both inside, with 12 px to spare.
+constexpr int32_t kWeekGridY = 76;
+constexpr int32_t kWeekPitch = 18;
+constexpr int32_t kWeekInitX = 70;
+constexpr int32_t kWeekInitW = 16;
+constexpr int32_t kWeekMarkR = 3;
 
-/// State line (brush_14, h 19): box y 116..135, band y = 5.5.
-///   <= 215.7 / <= 191.7;  widest "CSV written - 400 rows" = 160.4 measured
-/// At 18 px the same line measured 183.3 and reached radius 92.6, 4 px from the
-/// ring's inner edge: the row count is folded into one line as the brief asks,
-/// and the one line is the 14 px face so the fold fits with room to spare.
-constexpr int32_t kExportStateY = 116;
-
-/// Weekday initials, Monday first. Poppins' capitals are wide enough to read at
-/// 14 px; the three pairs of identical initials (T/T, S/S) are told apart by
-/// their rows, which is what a two-column week grid is for.
 constexpr char kWeekdayInitial[7] = {'M', 'T', 'W', 'T', 'F', 'S', 'S'};
 
+// --- Menu face bands -------------------------------------------------------
+/// Title "Menu": box y 64..86, band y 34; "Menu" = 50 wide, <= 186.
+constexpr int32_t kMenuTitleY = 64;
+/// Row: brush_18, box y 100..122, band y 9; "Export sessions" = 132 wide, <= 191.
+constexpr int32_t kMenuRowY = 100;
+/// Destination: brush_14, box y 126..145, band y 25; "400 sessions -> USB" = 134, <= 186.
+constexpr int32_t kMenuDestY = 126;
+/// Hint: brush_14, box y 160..179, band y 59; "SELECT exports" = 96, <= 135.
+constexpr int32_t kMenuHintY = 160;
+
 /**
- * The quadrant names, one per index. Duplicated from
+ * The four zone names, one per index. Duplicated from
  * brush::BrushTimer::quadrantName deliberately: that function is compiled into
  * the *service* (and into the host tests) from Libs/Sources/BrushTimer.cpp, and
- * the arm GUI target links no Libs objects - calling it from here would fail
- * the arm link with "undefined reference to brush::BrushTimer::quadrantName"
- * while still passing on the host simulator, which links the Libs sources into
- * the same binary. Keep the two tables identical: BrushTimer.hpp's wording is
- * the source of truth.
+ * the arm GUI target links no Libs objects - calling it from here would fail the
+ * arm link with "undefined reference to brush::BrushTimer::quadrantName" while
+ * still passing on the host simulator. BrushTimer.hpp is the source of truth.
  */
 constexpr const char* kQuadrantName[4] = {"Upper left", "Upper right", "Lower left", "Lower right"};
 
@@ -222,7 +198,7 @@ constexpr const char* kQuadrantName[4] = {"Upper left", "Upper right", "Lower le
 /// shows 1:59 for three quarters of the first second.
 void formatClock(char* buf, std::size_t n, uint32_t ms)
 {
-    uint32_t sec = (ms + 999u) / 1000u;
+    const uint32_t sec = (ms + 999u) / 1000u;
     std::snprintf(buf, n, "%u:%02u", static_cast<unsigned>(sec / 60u),
                   static_cast<unsigned>(sec % 60u));
 }
@@ -275,9 +251,9 @@ void setRingColor(lv_obj_t* arcObj, uint32_t color)
     }
 }
 
-/// Aim an arc at a quadrant, or at the part of it that is done. A zero-length
-/// span is hidden rather than drawn: lv_arc draws nothing for it, but "nothing"
-/// still costs an invalidated object four times a second.
+/// Aim an arc at a zone, or at the part of it that is done. A zero-length span
+/// is hidden rather than drawn: lv_arc draws nothing for it, but "nothing" still
+/// costs an invalidated object four times a second.
 void setSpan(lv_obj_t* arcObj, int32_t startDeg, int32_t endDeg)
 {
     if (endDeg <= startDeg)
@@ -290,9 +266,7 @@ void setSpan(lv_obj_t* arcObj, int32_t startDeg, int32_t endDeg)
 }
 
 /// A two-segment chevron, drawn as an lv_line because the generated fonts hold
-/// ASCII only and the arrow has to be a shape. The point arrays outlive the call
-/// because lv_line keeps the pointer rather than copying; there is one of each
-/// on this screen.
+/// ASCII only and the arrow has to be a shape.
 lv_obj_t* chevron(lv_obj_t* parent, int32_t cx, int32_t cy, bool up)
 {
     static lv_point_precise_t upPts[3]   = {{0, 6}, {6, 0}, {12, 6}};   // ^
@@ -303,6 +277,34 @@ lv_obj_t* chevron(lv_obj_t* parent, int32_t cx, int32_t cy, bool up)
     lv_obj_set_style_line_width(lineObj, 2, LV_PART_MAIN);
     lv_obj_set_style_line_color(lineObj, Draw::rgb(Col::GRAY), LV_PART_MAIN);
     lv_obj_set_pos(lineObj, cx - 6, cy - 3);
+    return lineObj;
+}
+
+/// A check mark: the "done" shape. One lv_line with two strokes, so it is a
+/// shape rather than a glyph the font may not carry.
+lv_obj_t* checkMark(lv_obj_t* parent, int32_t x, int32_t y)
+{
+    static lv_point_precise_t pts[3] = {{0, 7}, {5, 13}, {14, 0}};
+
+    lv_obj_t* lineObj = lv_line_create(parent);
+    lv_line_set_points(lineObj, pts, 3);
+    lv_obj_set_style_line_width(lineObj, 3, LV_PART_MAIN);
+    lv_obj_set_style_line_color(lineObj, Draw::rgb(kInk), LV_PART_MAIN);
+    lv_obj_set_pos(lineObj, x, y);
+    return lineObj;
+}
+
+/// A short vertical dash: the "still to come" shape, deliberately unlike both
+/// the filled dot (done) and the ring (missed).
+lv_obj_t* dashMark(lv_obj_t* parent, int32_t cx, int32_t cy)
+{
+    static lv_point_precise_t pts[2] = {{0, 0}, {0, 7}};
+
+    lv_obj_t* lineObj = lv_line_create(parent);
+    lv_line_set_points(lineObj, pts, 2);
+    lv_obj_set_style_line_width(lineObj, 2, LV_PART_MAIN);
+    lv_obj_set_style_line_color(lineObj, Draw::rgb(kOpen), LV_PART_MAIN);
+    lv_obj_set_pos(lineObj, cx, cy - 3);
     return lineObj;
 }
 
@@ -323,7 +325,7 @@ MainScreen::MainScreen(Model& model)
     buildPager();
     buildToday();
     buildWeek();
-    buildExport();
+    buildMenu();
 
     mModel.bind(this);
     redraw();
@@ -357,7 +359,7 @@ void MainScreen::buildPager()
     for (uint8_t k = 0; k < 4; ++k)
     {
         mPager[k] = Draw::dot(mRoot, x0 + k * kPagerPitch, kPagerY, kPagerDotR,
-                              (k == 0) ? Col::WHITE : Col::GRAY_DARK);
+                              (k == 0) ? kInk : Col::GRAY_DARK);
     }
 
     mChevronUp   = chevron(mRoot, kChevronUpX, kPagerY, true);
@@ -383,12 +385,14 @@ void MainScreen::buildTimer()
         mTick[i] = lv_line_create(mRoot);
         lv_line_set_points(mTick[i], tickPts[i], 2);
         lv_obj_set_style_line_width(mTick[i], 2, LV_PART_MAIN);
-        lv_obj_set_style_line_color(mTick[i], Draw::rgb(Col::TEAL), LV_PART_MAIN);
+        lv_obj_set_style_line_color(mTick[i], Draw::rgb(kDialEdge), LV_PART_MAIN);
         lv_obj_set_pos(mTick[i], 0, 0);
     }
 
-    // The dim track: four quadrant arcs, square-ended so they meet exactly and
-    // read as one ring.
+    // THE RING MEASURES THE TWO MINUTES, in four 30 s segments: one segment per
+    // zone of the mouth. A finished zone is a full segment in the accent, the
+    // zone being brushed fills as its 30 s pass, and the zones still to come sit
+    // on the dim track. It is not a countdown dial - the countdown is the digits.
     for (uint8_t k = 0; k < 4; ++k)
     {
         mRingTrack[k] = Draw::arc(mRoot, kCx, kCy, kRingRadius, kRingWidth,
@@ -407,30 +411,28 @@ void MainScreen::buildTimer()
 
     const int32_t countH = lv_font_get_line_height(&brush_time_72);
 
-    // A hard bevel instead of a glow: the same string, one step down and in the
-    // plate's navy, so the countdown sits in the dial rather than on it.
-    // Three faces, two steps apart, in three tones of the same hue: a numeral cut
-    // out of the dial rather than printed on it. The panel has no gradients, so
-    // the extrusion is three labels, not a shadow effect.
-    mDigitsShadow = Draw::label(mRoot, &brush_time_72, "2:00", kCountX,
-                                kCy - countH / 2 + 7, kCountW, LV_TEXT_ALIGN_CENTER,
-                                kDialEdge);
-    mDigitsMid = Draw::label(mRoot, &brush_time_72, "2:00", kCountX,
-                             kCy - countH / 2 + 3, kCountW, LV_TEXT_ALIGN_CENTER,
-                             Col::TEAL);
+    // Flat, bold and undecorated: the three-label extrusion this face used to
+    // carry fringed the digits with teal on a 64-colour panel, which reads as a
+    // rendering fault rather than as depth.
     mCountdown = Draw::label(mRoot, &brush_time_72, "2:00", kCountX, kCy - countH / 2,
                              kCountW, LV_TEXT_ALIGN_CENTER, Col::WHITE);
 
-    mKeyLip  = Draw::box(mRoot, kKeyX, kKeyY + 5, kKeyW, kKeyH, kDialEdge, kKeyR);
-    mKeyFace = Draw::box(mRoot, kKeyX, kKeyY, kKeyW, kKeyH, Col::TEAL, kKeyR);
-    mLegend  = Draw::label(mRoot, &brush_14, "START", kLegendX, kLegendY, kLegendW,
-                           LV_TEXT_ALIGN_CENTER, Col::WHITE);
+    mDoneStreak = Draw::label(mRoot, &brush_14, "", 20, kStateLineY, 200,
+                              LV_TEXT_ALIGN_CENTER, kMist);
+
+    // The two hints sit beside their buttons: SELECT top-right starts, pauses and
+    // resumes; BACK bottom-right stops. No centred pill, because the pill never
+    // said which button the wearer was meant to press.
+    mHintSelect = Draw::label(mRoot, &brush_14, "SELECT", kHintSelectX, kHintSelectY,
+                              kHintSelectW, LV_TEXT_ALIGN_RIGHT, kMist);
+    mHintBack   = Draw::label(mRoot, &brush_14, "BACK", kHintBackX, kHintBackY,
+                              kHintBackW, LV_TEXT_ALIGN_RIGHT, kMist);
 }
 
 void MainScreen::buildToday()
 {
     // Two navy plates give the rows a surface to sit on; they are decorative, so
-    // an unlit half-day is a dim tick on the same plate, not a missing row.
+    // an untouched half-day is a hollow ring on the same plate, not a missing row.
     mRowPlate[0] = Draw::box(mRoot, 45, 82, 150, 28, kDialNavy, 8);
     mRowPlate[1] = Draw::box(mRoot, 45, 114, 150, 28, kDialNavy, 8);
 
@@ -442,13 +444,17 @@ void MainScreen::buildToday()
     mEveningLabel = Draw::label(mRoot, &brush_18, "Evening", kRowX, kEveningY, kRowW,
                                 LV_TEXT_ALIGN_RIGHT, Col::WHITE);
 
-    mMorningTick = Draw::dot(mRoot, kTickCx, kMorningTickCy, 5, Col::TEAL);
-    mEveningTick = Draw::dot(mRoot, kTickCx, kEveningTickCy, 5, Col::GRAY_DARK);
+    // Two shapes per row, one shown at a time: a check when the half-day is
+    // brushed, a hollow ring when it is not. Shape, not hue.
+    mMorningDone = checkMark(mRoot, kMarkCx - 7, kMorningMarkCy - 7);
+    mMorningOpen = Draw::arc(mRoot, kMarkCx, kMorningMarkCy, 5, 2, 0, 360, kOpen, false);
+    mEveningDone = checkMark(mRoot, kMarkCx - 7, kEveningMarkCy - 7);
+    mEveningOpen = Draw::arc(mRoot, kMarkCx, kEveningMarkCy, 5, 2, 0, 360, kOpen, false);
 
-    mStreak = Draw::label(mRoot, &brush_18, "Streak 1", 20, kStreakY, 200,
-                          LV_TEXT_ALIGN_CENTER, kMist);
+    mStreak = Draw::label(mRoot, &brush_18, "0-day streak", 20, kStreakY, 200,
+                          LV_TEXT_ALIGN_CENTER, kInk);
 
-    mTodayState = Draw::label(mRoot, &brush_14, "Not yet today", 20, kStateY, 200,
+    mTodayState = Draw::label(mRoot, &brush_14, "No brushes yet", 20, kTodayStateY, 200,
                               LV_TEXT_ALIGN_CENTER, Col::GRAY);
 }
 
@@ -457,28 +463,41 @@ void MainScreen::buildWeek()
     mWeekTitle = Draw::label(mRoot, &brush_18, "Week", 20, kWeekTitleY, 200,
                              LV_TEXT_ALIGN_CENTER, kInk);
 
-    for (uint8_t i = 0; i < 14; ++i)
+    mWeekHeaderAm = Draw::label(mRoot, &brush_14, "AM", kWeekAmCx - 10, kWeekHeaderY,
+                                20, LV_TEXT_ALIGN_CENTER, kMist);
+    mWeekHeaderPm = Draw::label(mRoot, &brush_14, "PM", kWeekPmCx - 10, kWeekHeaderY,
+                                20, LV_TEXT_ALIGN_CENTER, kMist);
+
+    for (uint8_t i = 0; i < 7; ++i)
     {
-        const int32_t x = (i < 7) ? kWeekLeftX : kWeekRightX;
-        const int32_t y = kWeekGridY + kWeekRowPitch * (i % 7);
-        mWeekInitial[i] = Draw::label(mRoot, &brush_14, "M", x, y, kWeekInitW,
+        const int32_t y = kWeekGridY + kWeekPitch * i;
+        mWeekInitial[i] = Draw::label(mRoot, &brush_14, "M", kWeekInitX, y, kWeekInitW,
                                       LV_TEXT_ALIGN_CENTER, Col::WHITE);
 
-        // Two ticks per day, morning then evening, to the right of the initial.
-        const int32_t dot1 = x + 24;
-        const int32_t dot2 = x + 38;
-        const int32_t cy   = y + 10;   // the row's text centre (h 19)
-        mWeekTick[2 * i]     = Draw::dot(mRoot, dot1, cy, kWeekDotR, Col::GRAY_DARK);
-        mWeekTick[2 * i + 1] = Draw::dot(mRoot, dot2, cy, kWeekDotR, Col::GRAY_DARK);
+        const int32_t cy = y + 9;
+        for (uint8_t col = 0; col < 2; ++col)
+        {
+            const int32_t cx = (col == 0) ? kWeekAmCx : kWeekPmCx;
+            mWeekDone[col][i]  = Draw::dot(mRoot, cx, cy, kWeekMarkR, kInk);
+            mWeekOpen[col][i]  = Draw::arc(mRoot, cx, cy, 4, 2, 0, 360, kOpen, false);
+            mWeekAhead[col][i] = dashMark(mRoot, cx, cy);
+        }
     }
 }
 
-void MainScreen::buildExport()
+void MainScreen::buildMenu()
 {
-    mExportTitle = Draw::label(mRoot, &brush_18, "Export", 20, kExportTitleY, 200,
-                               LV_TEXT_ALIGN_CENTER, kInk);
-    mExportState = Draw::label(mRoot, &brush_14, "Exporting...", 20, kExportStateY, 200,
-                               LV_TEXT_ALIGN_CENTER, Col::GRAY);
+    // Export is an action, not a face: it lives one level in, behind an explicit
+    // SELECT, and it says where the file goes. The ring is for what the wearer
+    // reads; a file write is not one of those things.
+    mMenuTitle = Draw::label(mRoot, &brush_18, "Menu", 20, kMenuTitleY, 200,
+                             LV_TEXT_ALIGN_CENTER, kInk);
+    mMenuRow   = Draw::label(mRoot, &brush_18, "Export sessions", 20, kMenuRowY, 200,
+                             LV_TEXT_ALIGN_CENTER, Col::WHITE);
+    mMenuDest  = Draw::label(mRoot, &brush_14, "sessions.csv -> USB", 20, kMenuDestY, 200,
+                             LV_TEXT_ALIGN_CENTER, kMist);
+    mMenuHint  = Draw::label(mRoot, &brush_14, "SELECT exports", 20, kMenuHintY, 200,
+                             LV_TEXT_ALIGN_CENTER, kMist);
 }
 
 // --- Visibility ------------------------------------------------------------
@@ -498,12 +517,10 @@ void MainScreen::showTimer(bool show)
         Draw::setHidden(mTick[i], hide);
     }
     Draw::setHidden(mQuadrantName, hide);
-    Draw::setHidden(mKeyLip, hide);
-    Draw::setHidden(mKeyFace, hide);
-    Draw::setHidden(mDigitsMid, hide);
-    Draw::setHidden(mDigitsShadow, hide);
     Draw::setHidden(mCountdown, hide);
-    Draw::setHidden(mLegend, hide);
+    Draw::setHidden(mDoneStreak, hide);
+    Draw::setHidden(mHintSelect, hide);
+    Draw::setHidden(mHintBack, hide);
 }
 
 void MainScreen::showToday(bool show)
@@ -512,8 +529,10 @@ void MainScreen::showToday(bool show)
     Draw::setHidden(mTodayTitle, hide);
     Draw::setHidden(mMorningLabel, hide);
     Draw::setHidden(mEveningLabel, hide);
-    Draw::setHidden(mMorningTick, hide);
-    Draw::setHidden(mEveningTick, hide);
+    Draw::setHidden(mMorningDone, hide);
+    Draw::setHidden(mMorningOpen, hide);
+    Draw::setHidden(mEveningDone, hide);
+    Draw::setHidden(mEveningOpen, hide);
     Draw::setHidden(mStreak, hide);
     Draw::setHidden(mTodayState, hide);
     Draw::setHidden(mRowPlate[0], hide);
@@ -524,21 +543,27 @@ void MainScreen::showWeek(bool show)
 {
     const bool hide = !show;
     Draw::setHidden(mWeekTitle, hide);
-    for (uint8_t i = 0; i < 14; ++i)
+    Draw::setHidden(mWeekHeaderAm, hide);
+    Draw::setHidden(mWeekHeaderPm, hide);
+    for (uint8_t i = 0; i < 7; ++i)
     {
         Draw::setHidden(mWeekInitial[i], hide);
-    }
-    for (uint8_t i = 0; i < 28; ++i)
-    {
-        Draw::setHidden(mWeekTick[i], hide);
+        for (uint8_t col = 0; col < 2; ++col)
+        {
+            Draw::setHidden(mWeekDone[col][i], hide);
+            Draw::setHidden(mWeekOpen[col][i], hide);
+            Draw::setHidden(mWeekAhead[col][i], hide);
+        }
     }
 }
 
-void MainScreen::showExport(bool show)
+void MainScreen::showMenu(bool show)
 {
     const bool hide = !show;
-    Draw::setHidden(mExportTitle, hide);
-    Draw::setHidden(mExportState, hide);
+    Draw::setHidden(mMenuTitle, hide);
+    Draw::setHidden(mMenuRow, hide);
+    Draw::setHidden(mMenuDest, hide);
+    Draw::setHidden(mMenuHint, hide);
 }
 
 // --- Drawing ---------------------------------------------------------------
@@ -552,25 +577,38 @@ void MainScreen::redraw()
     showTimer(face == Model::Face::Timer);
     showToday(face == Model::Face::Today);
     showWeek(face == Model::Face::Week);
-    showExport(face == Model::Face::Export);
+    showMenu(face == Model::Face::Menu);
 
     switch (face)
     {
         case Model::Face::Timer: drawTimer(); break;
         case Model::Face::Today: drawToday(); break;
         case Model::Face::Week: drawWeek(); break;
-        case Model::Face::Export: drawExport(); break;
+        case Model::Face::Menu: drawMenu(); break;
         default: break;
     }
 }
 
 void MainScreen::drawPager()
 {
+    const brush::Message::State& s = mModel.state();
+    const uint8_t st = s.timerState;
+
+    // Hidden while a session is on the glass: during the brush the only things
+    // that matter are the zone and the time, and two chevrons beside four dots
+    // are four dots too many at arm's length with a wet hand.
+    const bool busy = (st == static_cast<uint8_t>(brush::TimerState::Prep)) ||
+                      (st == static_cast<uint8_t>(brush::TimerState::Running)) ||
+                      (st == static_cast<uint8_t>(brush::TimerState::Paused));
+
     const uint8_t inView = static_cast<uint8_t>(mModel.face());
     for (uint8_t k = 0; k < 4; ++k)
     {
-        setBgColor(mPager[k], (k == inView) ? Col::WHITE : Col::GRAY_DARK);
+        setBgColor(mPager[k], (k == inView) ? kInk : Col::GRAY_DARK);
+        Draw::setHidden(mPager[k], busy);
     }
+    Draw::setHidden(mChevronUp, busy);
+    Draw::setHidden(mChevronDown, busy);
 }
 
 void MainScreen::drawTimer()
@@ -579,23 +617,31 @@ void MainScreen::drawTimer()
     const uint8_t st = s.timerState;
 
     const bool idle    = (st == static_cast<uint8_t>(brush::TimerState::Idle));
+    const bool prep    = (st == static_cast<uint8_t>(brush::TimerState::Prep));
     const bool running = (st == static_cast<uint8_t>(brush::TimerState::Running));
     const bool paused  = (st == static_cast<uint8_t>(brush::TimerState::Paused));
     const bool done    = (st == static_cast<uint8_t>(brush::TimerState::Done));
+    const bool live    = running || paused;
 
     // --- The ring ----------------------------------------------------------
-    // Finished quadrants are full; the quadrant being brushed is filled in
-    // proportion to the time spent inside it; the rest of the track stays dim.
+    // Finished zones are full segments in the accent; the zone being brushed
+    // fills in proportion to the time spent inside it; the zones still to come
+    // stay on the dim track.
     for (uint8_t k = 0; k < 4; ++k)
     {
         const int32_t start = kArcStart[k];
+
+        // The zone being brushed is carried on the track as well as in the name:
+        // a step brighter than the rest, so "where am I" needs no reading.
+        const bool current = live && (k == s.quadrant) && (k >= s.quadrantsDone);
+        setRingColor(mRingTrack[k], current ? kMist : kDialEdge);
 
         if (k < s.quadrantsDone)
         {
             setRingColor(mRingFill[k], kInk);
             setSpan(mRingFill[k], start, start + 90);
         }
-        else if ((k == s.quadrant) && (running || paused || done))
+        else if (current)
         {
             int32_t within = static_cast<int32_t>(s.elapsedMs) -
                              static_cast<int32_t>(k) * static_cast<int32_t>(brush::kQuadrantMs);
@@ -608,9 +654,7 @@ void MainScreen::drawTimer()
                 within = static_cast<int32_t>(brush::kQuadrantMs);
             }
             const int32_t span = (within * 90) / static_cast<int32_t>(brush::kQuadrantMs);
-            // Paused keeps the ring gold: the ring is the only element that says
-            // "stopped" without a second line of text saying it.
-            setRingColor(mRingFill[k], paused ? Col::YELLOW : Col::WHITE);
+            setRingColor(mRingFill[k], kInk);
             setSpan(mRingFill[k], start, start + span);
         }
         else
@@ -619,73 +663,70 @@ void MainScreen::drawTimer()
         }
     }
 
-    // --- Upper band: where the brush is, or what the session produced ------
+    // --- Upper band: the zone, the count, or what the session produced ------
+    char clock[8];
+    char stateLine[24] = "";
     if (done)
     {
         const bool early = (s.flags & brush::Message::FLAG_ENDED_EARLY) != 0u;
-        setText(mQuadrantName, early ? "Ended early" : "Full session");
-        setTextColor(mQuadrantName, early ? Col::YELLOW : kInk);
+        setText(mQuadrantName, early ? "Ended early" : "Done");
+        setTextColor(mQuadrantName, kInk);
+        // The streak, in the same words the Today face uses.
+        std::snprintf(stateLine, sizeof stateLine, "%u-day streak",
+                      static_cast<unsigned>(s.streak));
+        formatElapsed(clock, sizeof clock, s.elapsedMs);
     }
-    else if (running || paused)
+    else if (prep)
+    {
+        // "Ready" and a three-second count in the big digits: the wearer needs
+        // both hands back before the clock is worth anything.
+        setText(mQuadrantName, "Ready");
+        setTextColor(mQuadrantName, kMist);
+        const uint32_t left = (static_cast<uint32_t>(s.prepRemainingMs) + 999u) / 1000u;
+        std::snprintf(clock, sizeof clock, "%u", static_cast<unsigned>(left == 0u ? 1u : left));
+    }
+    else if (live)
     {
         const uint8_t q = (s.quadrant < 4u) ? s.quadrant : 3u;
         setText(mQuadrantName, kQuadrantName[q]);
-        setTextColor(mQuadrantName, running ? kMist : Col::YELLOW);
+        setTextColor(mQuadrantName, kMist);
+        if (paused)
+        {
+            // The word, not a hue: a gold ring said "stopped" only to a wearer
+            // who could see the difference.
+            std::snprintf(stateLine, sizeof stateLine, "PAUSED");
+        }
+        const uint32_t remaining = mModel.haveState() ? s.remainingMs : brush::kSessionMs;
+        formatClock(clock, sizeof clock, remaining);
     }
     else
     {
         setText(mQuadrantName, "Brush");
         setTextColor(mQuadrantName, kMist);
-    }
-
-    // --- Centre: the remaining time, or the time the session produced ------
-    char clock[8];
-    if (done)
-    {
-        formatElapsed(clock, sizeof clock, s.elapsedMs);
-    }
-    else
-    {
         // Before the first snapshot the service has not said anything yet; the
         // honest default is a full session, not the struct's zero.
         const uint32_t remaining = mModel.haveState() ? s.remainingMs : brush::kSessionMs;
         formatClock(clock, sizeof clock, remaining);
     }
-    setText(mCountdown, clock);
-    setText(mDigitsMid, clock);
-    setText(mDigitsShadow, clock);
-    // Paused: grey, so "frozen" is visible without a second line saying so.
-    setTextColor(mCountdown, paused ? Col::GRAY : Col::WHITE);
 
-    // --- Bottom: the one action that works right now ----------------------
-    char legend[20];
-    if (done)
-    {
-        std::snprintf(legend, sizeof legend, "CLEAR");
-    }
-    else if (running)
-    {
-        std::snprintf(legend, sizeof legend, "PAUSE");
-    }
-    else if (paused)
-    {
-        std::snprintf(legend, sizeof legend, "RESUME");
-    }
-    else
-    {
-        std::snprintf(legend, sizeof legend, "START");
-    }
-    setText(mLegend, legend);
-    setTextColor(mLegend, Col::WHITE);
+    setText(mCountdown, clock);
+    setTextColor(mCountdown, Col::WHITE);
+
+    setText(mDoneStreak, stateLine);
+    Draw::setHidden(mDoneStreak, stateLine[0] == '\0');
 
     // --- The log line (the simulator's test surface) ----------------------
     char line[80];
     if (done)
     {
         const char* what = ((s.flags & brush::Message::FLAG_ENDED_EARLY) != 0u) ? "Ended early"
-                                                                               : "Full session";
+                                                                               : "Done";
         std::snprintf(line, sizeof line, "face Timer summary '%s' %s %u/4", what, clock,
                       static_cast<unsigned>(s.quadrantsDone));
+    }
+    else if (prep)
+    {
+        std::snprintf(line, sizeof line, "face Timer prep %s", clock);
     }
     else if (running)
     {
@@ -713,62 +754,52 @@ void MainScreen::drawToday()
 {
     const brush::Message::State& s = mModel.state();
 
-    // The two ticks come from the week mask's last day, not from todayTicks:
-    // todayTicks' bit0 means "some session today", so a single evening session
-    // sets it and would light the Morning tick as well. The mask carries one bit
-    // per half-day (bit 2i morning, 2i+1 evening, i = 13 is today), which is
-    // exactly the pair of facts these two rows draw.
+    // The two half-days come from the week mask's last day: bit 26 morning,
+    // bit 27 evening - the same two bits the Week grid's last row reads, which
+    // is what stops the two faces disagreeing about one instant.
     const bool morning = ((s.weekMask >> (2u * 13u)) & 0x1u) != 0u;
     const bool evening = ((s.weekMask >> (2u * 13u + 1u)) & 0x1u) != 0u;
     const bool any     = (s.todayTicks & 0x01u) != 0u;
 
-    // The face is the two rows, the tick in each and the streak: they are drawn
-    // on every snapshot, and an empty half-day is GRAY_DARK, which is a fact in
-    // exactly the way a lit one is. The empty state is the state line at the
-    // bottom - "Not yet today" - never a replacement for these rows.
-    setBgColor(mMorningTick, morning ? kInk : Col::GRAY_DARK);
-    setBgColor(mEveningTick, evening ? kInk : Col::GRAY_DARK);
+    Draw::setHidden(mMorningDone, !morning);
+    Draw::setHidden(mMorningOpen, morning);
+    Draw::setHidden(mEveningDone, !evening);
+    Draw::setHidden(mEveningOpen, evening);
 
     char buf[32];
-    std::snprintf(buf, sizeof buf, "Streak %u", static_cast<unsigned>(s.streak));
+    std::snprintf(buf, sizeof buf, "%u-day streak", static_cast<unsigned>(s.streak));
     setText(mStreak, buf);
 
-    // ONE state line: "Not yet today" while nothing has been recorded today,
-    // otherwise the last session in the form its age deserves - its clock when
-    // it was today, its day when it was yesterday, and nothing invented when
-    // there is no session in the window.
+    // One state line: the last brush, on the watch's own 24-hour clock, with the
+    // day when it was not today. "Yesterday" is a word because the face has no
+    // date to print: the app carries no calendar, only a day count.
     char when[16];
-    char line[80];
-
-    if (!any)
-    {
-        setText(mTodayState, "Not yet today");
-        std::snprintf(when, sizeof when, "%s", (s.lastDayAge == 1u) ? "yesterday" : "-");
-
-        std::snprintf(line, sizeof line, "face Today 'Not yet today' last=%s", when);
-        logLine(line);
-        return;
-    }
-
     if (s.lastDayAge == 0u)
     {
-        std::snprintf(buf, sizeof buf, "Last %02u:%02u", static_cast<unsigned>(s.lastHour),
-                      static_cast<unsigned>(s.lastMinute));
-        setText(mTodayState, buf);
+        std::snprintf(buf, sizeof buf, "Last brush %02u:%02u",
+                      static_cast<unsigned>(s.lastHour), static_cast<unsigned>(s.lastMinute));
         std::snprintf(when, sizeof when, "%02u:%02u", static_cast<unsigned>(s.lastHour),
                       static_cast<unsigned>(s.lastMinute));
     }
     else if (s.lastDayAge == 1u)
     {
-        std::snprintf(buf, sizeof buf, "Yesterday %02u:%02u", static_cast<unsigned>(s.lastHour),
-                      static_cast<unsigned>(s.lastMinute));
-        setText(mTodayState, buf);
+        std::snprintf(buf, sizeof buf, "Yesterday %02u:%02u",
+                      static_cast<unsigned>(s.lastHour), static_cast<unsigned>(s.lastMinute));
         std::snprintf(when, sizeof when, "yesterday");
     }
     else
     {
-        setText(mTodayState, "No recent session");
+        std::snprintf(buf, sizeof buf, "No brushes yet");
         std::snprintf(when, sizeof when, "-");
+    }
+    setText(mTodayState, buf);
+
+    char line[80];
+    if (!any)
+    {
+        std::snprintf(line, sizeof line, "face Today 'Not yet today' last=%s", when);
+        logLine(line);
+        return;
     }
 
     std::snprintf(line, sizeof line, "face Today morning=%u evening=%u streak=%u last=%s",
@@ -780,23 +811,34 @@ void MainScreen::drawWeek()
 {
     const brush::Message::State& s = mModel.state();
 
-    for (uint8_t i = 0; i < 14; ++i)
+    // The last seven days, today last. The snapshot carries fourteen and the
+    // older seven are deliberately not drawn: seven rows of two marks is what
+    // fits the glass at a size a wet hand can read.
+    for (uint8_t i = 0; i < 7; ++i)
     {
-        // Day i of the grid, 13 being today. 14 days is two whole weeks, so the
-        // weekday is today's plus i, modulo 7: (weekdayToday + i + 1) % 7 is the
-        // same thing counted from day 0 = today - 13.
-        const uint8_t wd = static_cast<uint8_t>((static_cast<uint8_t>(s.weekdayToday) + i + 1u) % 7u);
-        char          initial[2] = {kWeekdayInitial[wd], '\0'};
+        const uint32_t slot  = static_cast<uint32_t>(7u + i);   // 7..13, 13 = today
+        const bool     today = (i == 6u);
+
+        // Weekday of that slot: 14 is two whole weeks, so slot s has weekday
+        // (weekdayToday + s + 1) % 7 in a Monday-first week.
+        const uint8_t wd = static_cast<uint8_t>(
+            (static_cast<uint8_t>(s.weekdayToday) + slot + 1u) % 7u);
+        char initial[2] = {kWeekdayInitial[wd], '\0'};
         setText(mWeekInitial[i], initial);
+        setTextColor(mWeekInitial[i], today ? kInk : Col::WHITE);
 
-        // Today's row is the one the wearer looks for first.
-        const bool today = (i == 13u);
-        setTextColor(mWeekInitial[i], today ? Col::YELLOW_DARK : Col::WHITE);
+        for (uint8_t col = 0; col < 2; ++col)
+        {
+            const bool brushed = ((s.weekMask >> (2u * slot + col)) & 0x1u) != 0u;
+            // Today is not over: a half-day not brushed yet is a dash (still to
+            // come), not a ring (missed). Every earlier day here is finished, so
+            // its gap is a miss.
+            const bool ahead = today && !brushed;
 
-        const bool morning = ((s.weekMask >> (2u * i)) & 0x1u) != 0u;
-        const bool evening = ((s.weekMask >> (2u * i + 1u)) & 0x1u) != 0u;
-        setBgColor(mWeekTick[2u * i], morning ? kInk : Col::GRAY_DARK);
-        setBgColor(mWeekTick[2u * i + 1u], evening ? kInk : Col::GRAY_DARK);
+            Draw::setHidden(mWeekDone[col][i], !brushed);
+            Draw::setHidden(mWeekOpen[col][i], brushed || ahead);
+            Draw::setHidden(mWeekAhead[col][i], !ahead);
+        }
     }
 
     char line[48];
@@ -806,33 +848,34 @@ void MainScreen::drawWeek()
     logLine(line);
 }
 
-void MainScreen::drawExport()
+void MainScreen::drawMenu()
 {
     const brush::Message::State& s = mModel.state();
 
+    char buf[40];
     if (mModel.exportPending() || s.exportState == brush::Message::EXPORT_NONE)
     {
-        setText(mExportState, "Exporting...");
-        setTextColor(mExportState, Col::GRAY);
+        std::snprintf(buf, sizeof buf, "sessions.csv -> USB");
+        setTextColor(mMenuDest, kMist);
     }
     else if (s.exportState == brush::Message::EXPORT_OK)
     {
-        char buf[32];
-        std::snprintf(buf, sizeof buf, "CSV written - %u rows",
+        // The count AND the destination: a number on its own does not say where
+        // the file went, and USB is the socket the wearer can actually find.
+        std::snprintf(buf, sizeof buf, "%u sessions -> USB",
                       static_cast<unsigned>(s.exportRows));
-        setText(mExportState, buf);
-        setTextColor(mExportState, Col::WHITE);
+        setTextColor(mMenuDest, kInk);
     }
     else
     {
-        // The failure the service named, not a generic one.
         const bool noSessions = (s.exportFail == brush::Message::EXPORT_FAIL_NO_SESSIONS);
-        setText(mExportState, noSessions ? "no sessions" : "write failed");
-        setTextColor(mExportState, Col::RED);
+        std::snprintf(buf, sizeof buf, "%s", noSessions ? "no sessions" : "write failed");
+        setTextColor(mMenuDest, Col::RED);
     }
+    setText(mMenuDest, buf);
 
     char line[80];
-    std::snprintf(line, sizeof line, "face Export '%s'", lv_label_get_text(mExportState));
+    std::snprintf(line, sizeof line, "face Menu '%s'", lv_label_get_text(mMenuDest));
     logLine(line);
 }
 

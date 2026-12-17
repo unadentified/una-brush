@@ -10,6 +10,8 @@
 #include "gui/MainScreen.hpp"
 #include "gui/Model.hpp"
 
+#include "BrushTimer.hpp"   // TimerState, for the BACK key's guard
+
 #include "SDK/GUI/Button.hpp"
 #include "SDK/Kernel/KernelProviderGUI.hpp"
 #include "SDK/Messages/MessageGuard.hpp"
@@ -71,6 +73,7 @@ void Model::longPress()
 
 void Model::requestExport()
 {
+    mExportPending = true;
     SDK::send_msg<brush::Message::ExportCsv>(mKernel);
 }
 
@@ -84,15 +87,9 @@ void Model::setFace(Face face)
     }
     mFace = face;
 
-    // Entering Export asks the service for a fresh file, once per entry. The
-    // face then shows "Exporting..." until the snapshot that answers it, so a
-    // result latched from an earlier visit cannot be mistaken for this one.
-    if (mFace == Face::Export)
-    {
-        mExportPending = true;
-        requestExport();
-    }
-
+    // Entering Menu asks for nothing: the export is an ACTION, taken by SELECT.
+    // A face that writes a file every time it is glanced at is a face the wearer
+    // cannot open to read.
     if (mScreen != nullptr)
     {
         mScreen->redraw();
@@ -205,17 +202,40 @@ void Model::onShortPress(Key key)
     switch (key)
     {
         case Key::R1:
-            // The service owns what a tap means: start, pause, resume, and
+            // SELECT. On the Menu face it is the export action; everywhere else
+            // the service owns what a tap means: start, pause, resume, and
             // clearing a finished session.
-            tap();
+            if (mFace == Face::Menu)
+            {
+                requestExport();
+                if (mScreen != nullptr)
+                {
+                    mScreen->redraw();
+                }
+            }
+            else
+            {
+                tap();
+            }
             break;
 
         case Key::L1: prevFace(); break;
         case Key::L2: nextFace(); break;
 
-        // R2 short is nothing: R2 is the end/exit gesture and binding a short
-        // press to it too would make an accidental tap leave the app.
-        case Key::R2: break;
+        case Key::R2:
+        {
+            // BACK. It stops a session - including one still in the get-ready
+            // count - and does nothing at all when there is none, so a stray
+            // press cannot close the app. Leaving is the HOLD, below.
+            const uint8_t st = mState.timerState;
+            if (st == static_cast<uint8_t>(brush::TimerState::Prep) ||
+                st == static_cast<uint8_t>(brush::TimerState::Running) ||
+                st == static_cast<uint8_t>(brush::TimerState::Paused))
+            {
+                longPress();   // the "end early" message; the service folds it
+            }
+            break;
+        }
 
         default: break;
     }
@@ -226,16 +246,10 @@ void Model::onLongPress(Key key)
     switch (key)
     {
         case Key::R2:
-            // End the session early while there is one; otherwise there is no
-            // session to end and holding the same button leaves the app.
-            if (mState.timerState == 1u /* Running */ || mState.timerState == 2u /* Paused */)
-            {
-                longPress();
-            }
-            else
-            {
-                exitApp();
-            }
+            // The hold is the way out of the app, always: BACK (a short press)
+            // now stops a session, so the gesture that closes the app has to be
+            // one a wet hand cannot make by accident.
+            exitApp();
             break;
 
         // L1/L2 have no long-press action. The kernel reserves L2-hold for

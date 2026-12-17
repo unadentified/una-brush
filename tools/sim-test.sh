@@ -238,7 +238,7 @@ for script in "${SCRIPT_LIST[@]}"; do
     # --- Screenshots for the docs -------------------------------------------
     while IFS= read -r step; do
         case "$step" in
-            timer|today|week|export)
+            timer|today|week|menu)
                 png=$odir/$step.png
                 if [ -s "$png" ]; then
                     cp -f "$png" "$ROOT/docs/screens/$step.png"

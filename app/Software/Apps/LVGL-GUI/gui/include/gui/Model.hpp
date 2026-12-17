@@ -11,12 +11,18 @@
  * another face is shown.
  *
  * CONTROL MAP (product decision, implemented here and nowhere else):
- *   R1 short          start / pause / resume, and clear a finished session
- *                     (the service's onTap already does all four)
- *   R2 held >= 600 ms end the session early while Running or Paused; exit the
- *                     app when Idle or Done (there is nothing to end)
+ *   SELECT (R1) short start / pause / resume, clear a finished session, and on
+ *                     the Menu face run the export (the service's onTap does the
+ *                     first four; the export is its own message)
+ *   BACK (R2) short   stop: end the session while Prep, Running or Paused. With
+ *                     no session on the clock it does nothing - a stray press
+ *                     must not close the app
+ *   R2 held >= 600 ms exit the app
  *   L1                previous face   L2  next face, over Timer, Today, Week,
- *                     Export, wrapping
+ *                     Menu, wrapping
+ *
+ * SELECT and BACK are the words moulded beside the right-hand buttons, which is
+ * why the face's hints name them and not R1/R2.
  *
  * BUTTON TIMING, and the bug this file was rewritten to fix: the kernel sends
  * press -> click -> release for one physical press. A screen that acts on both
@@ -55,7 +61,7 @@ public:
         Timer = 0,
         Today,
         Week,
-        Export,
+        Menu,   ///< Export lives behind this, as an action on SELECT
         Count,
     };
 

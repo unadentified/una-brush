@@ -54,6 +54,11 @@ public:
     void discard();
 
 private:
+    /// Create kCsvPath's directory part when it has one. SharedData exists on the
+    /// watch but is not always there on a fresh volume, and a path whose parent is
+    /// missing fails at open() with the same false as "no such file".
+    void ensureDirectory() const;
+
     SDK::Interface::IFileSystem&           mFs;
     std::unique_ptr<SDK::Interface::IFile> mFile;
     bool                                   mOpened;

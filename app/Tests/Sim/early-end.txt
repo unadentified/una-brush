@@ -1,34 +1,44 @@
-# Brush: ending a session early with a held R2.
+# Brush: BACK (a short R2) ends a session.
 #
-# R2 held 800 ms is the end-early gesture while a session is running (the same
-# hold exits the app when there is nothing to end). The run starts a session,
-# brushes ~8.6 s, holds R2, and checks the three things that gesture produces:
-# the record, the beep, and the summary the Timer face draws.
+# The gesture changed with the P1 pass: BACK stops, and the HOLD is the way out
+# of the app. So this run starts a session with SELECT, waits out the three
+# second get-ready count, brushes, and taps BACK - no hold anywhere.
 #
-#   session: 8 s, 0 quadrants, ended early   the service's own record line
-#   buzzer: end                              the service's decision to beep
-#   melody[5]                                the SDK's mock buzzer was handed
-#                                            that beep - the decision and the
-#                                            handoff are both checked
-#   face Timer summary 'Ended early' 0:08 0/4   the face's summary: what it
-#                                            produced and how much of the four
-#                                            quadrants was done
+# What that must produce, all of it the app's own log lines:
 #
-# An early end crosses no quadrant boundary, so there is no vibrate to assert
-# here; full-session.txt asserts the pulses that the three boundaries produce.
+#   face Timer prep             the get-ready count, not a running clock
+#   face Timer q=0 'Upper left' the count gave way to the first zone
+#   session: ... ended early    the record, written by the service
+#   buzzer: end                 the service decided to beep
+#   haptic: end                 ... and to give a longer vibration than a zone
+#   melody[5]                   the SDK's mock buzzer was handed the beep
+#   play(melody[1])             the SDK's mock vibro was handed the vibration
+#   face Timer summary 'Ended early'
 #
-# expect: session: 8 s, 0 quadrants, ended early
+# The elapsed seconds in the record depend on frame timing, so the assertion is
+# the shape of the line rather than one number.
+#
+# expect: face Timer prep
+# expect: face Timer q=0 'Upper left'
+# expect: session:
+# expect: 0 quadrants, ended early
 # expect: buzzer: end
+# expect: haptic: end
 # expect: melody[5]
-# expect: face Timer summary 'Ended early' 0:08 0/4
+# expect: play(melody[1])
+# expect: face Timer summary 'Ended early'
 
 1000 screenshot boot
 
 1200 press R1
 1300 release R1
+2200 screenshot prep
 
-# ~8.6 s of brushing, then hold R2 for 800 ms.
-9200 press R2
-10000 release R2
-10400 screenshot summary
-10600 exit
+# Past the count, into the first zone.
+5200 screenshot running
+
+# BACK, short: the stop gesture now.
+12000 press R2
+12100 release R2
+13000 screenshot summary
+13400 exit
