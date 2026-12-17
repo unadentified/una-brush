@@ -76,6 +76,10 @@ constexpr uint32_t kDialEdge = 0x004040;   ///< the spent ring, the plate's rim
 constexpr uint32_t kInk      = 0x00C0C0;   ///< live: finished zones, marks
 constexpr uint32_t kMist     = 0x80C0C0;   ///< secondary ink: names, hints
 constexpr uint32_t kOpen     = 0x808080;   ///< grey: an unfinished mark
+/// Amber is the ACTION and nothing else: the arc over SELECT does exactly what
+/// that button does, so the colour never means "good" or "live", only "press".
+constexpr uint32_t kAmber    = 0xC08000;   ///< C0 80 00, 6.3:1 on black
+constexpr uint32_t kDone     = 0x00C000;   ///< the check at the end, 8.5:1
 
 /// Twelve graduations, every 30 degrees, in the 5 px between the dial face (r86)
 /// and the plate's edge (r91). {x1, y1, x2, y2}, absolute on the glass.
@@ -99,7 +103,7 @@ constexpr int32_t kChevronDownX = 152;
 /// Zone name: box y 50..72, h 22 (brush_18), band y = 59.
 ///   width <= 2*sqrt(108^2-59^2) = 180.9, <= 2*sqrt(96^2-59^2) = 151.5
 ///   widest "Upper right" = 93.7 measured, "Ended early" = 106.3
-constexpr int32_t kNameY = 50;
+constexpr int32_t kNameY = 44;
 constexpr int32_t kNameX = 20;
 constexpr int32_t kNameW = 200;
 
@@ -118,9 +122,12 @@ constexpr int32_t kStateLineY = 150;
 /// centred pill told the wearer neither. Bands are computed at each box's bottom
 /// row - SELECT's box ends at y 57 (band 63, half-width 72 -> x 48..192), BACK's
 /// ends at y 197 (band 77, half-width 57 -> x 63..177) - and both sit inside.
-constexpr int32_t kHintSelectX = 130;
-constexpr int32_t kHintSelectW = 62;    ///< x 130..192
-constexpr int32_t kHintSelectY = 38;
+/// The action verb sits inboard of the amber arc, under the zone name: at its
+/// lowest ink row (87) the glass gives 68 px of half-width, so ending at x 180
+/// leaves 10 px of clearance from the ring's inner edge at 97.
+constexpr int32_t kActionX = 110;
+constexpr int32_t kActionW = 70;    ///< x 110..180
+constexpr int32_t kActionY = 68;
 constexpr int32_t kHintBackX   = 120;
 constexpr int32_t kHintBackW   = 57;    ///< x 120..177
 constexpr int32_t kHintBackY   = 178;
@@ -282,14 +289,14 @@ lv_obj_t* chevron(lv_obj_t* parent, int32_t cx, int32_t cy, bool up)
 
 /// A check mark: the "done" shape. One lv_line with two strokes, so it is a
 /// shape rather than a glyph the font may not carry.
-lv_obj_t* checkMark(lv_obj_t* parent, int32_t x, int32_t y)
+lv_obj_t* checkMark(lv_obj_t* parent, int32_t x, int32_t y, uint32_t color = kInk)
 {
     static lv_point_precise_t pts[3] = {{0, 7}, {5, 13}, {14, 0}};
 
     lv_obj_t* lineObj = lv_line_create(parent);
     lv_line_set_points(lineObj, pts, 3);
     lv_obj_set_style_line_width(lineObj, 3, LV_PART_MAIN);
-    lv_obj_set_style_line_color(lineObj, Draw::rgb(kInk), LV_PART_MAIN);
+    lv_obj_set_style_line_color(lineObj, Draw::rgb(color), LV_PART_MAIN);
     lv_obj_set_pos(lineObj, x, y);
     return lineObj;
 }
@@ -314,6 +321,8 @@ MainScreen::MainScreen(Model& model)
     : mModel(model)
     , mRoot(nullptr)
     , mLastLog{0}
+    , mLastZone(0xFFu)
+    , mBannerUntil(0u)
 {
     mRoot = lv_obj_create(nullptr);
     Draw::applyScreen(mRoot);   // black to start with
@@ -422,11 +431,20 @@ void MainScreen::buildTimer()
     mDoneStreak = Draw::label(mRoot, &brush_14, "", 20, kStateLineY, 200,
                               LV_TEXT_ALIGN_CENTER, kMist);
 
-    // The two hints sit beside their buttons: SELECT top-right starts, pauses and
-    // resumes; BACK bottom-right stops. No centred pill, because the pill never
-    // said which button the wearer was meant to press.
-    mHintSelect = Draw::label(mRoot, &brush_14, "SELECT", kHintSelectX, kHintSelectY,
-                              kHintSelectW, LV_TEXT_ALIGN_RIGHT, kMist);
+    // The amber arc sits over SELECT, on the ring, and carries the verb of the
+    // moment. Amber is the action colour and only the action: the arc reads as
+    // "this button", which is what a centred pill never managed.
+    mActionArc = Draw::arc(mRoot, kCx, kCy, kRingRadius, kRingWidth, 0, 44, kAmber, true);
+    mActionWord = Draw::label(mRoot, &brush_14, "START", kActionX, kActionY,
+                              kActionW, LV_TEXT_ALIGN_RIGHT, kAmber);
+
+    // The zone change banner: the name inverted, black on cyan, for 1.5 s. It is
+    // built here and hidden; drawTimer shows it when the zone has just moved.
+    mZoneBanner     = Draw::box(mRoot, 46, 42, 148, 26, kInk, 6);
+    mZoneBannerText = Draw::label(mRoot, &brush_18, "", 46, 42, 148,
+                                  LV_TEXT_ALIGN_CENTER, Col::BLACK);
+
+    mDoneCheck = checkMark(mRoot, 52, kStateLineY - 2, kDone);
     mHintBack   = Draw::label(mRoot, &brush_14, "BACK", kHintBackX, kHintBackY,
                               kHintBackW, LV_TEXT_ALIGN_RIGHT, kMist);
 }
@@ -521,7 +539,11 @@ void MainScreen::showTimer(bool show)
     Draw::setHidden(mQuadrantName, hide);
     Draw::setHidden(mCountdown, hide);
     Draw::setHidden(mDoneStreak, hide);
-    Draw::setHidden(mHintSelect, hide);
+    Draw::setHidden(mDoneCheck, hide);
+    Draw::setHidden(mActionArc, hide);
+    Draw::setHidden(mActionWord, hide);
+    Draw::setHidden(mZoneBanner, hide);
+    Draw::setHidden(mZoneBannerText, hide);
     Draw::setHidden(mHintBack, hide);
 }
 
@@ -713,6 +735,47 @@ void MainScreen::drawTimer()
 
     setText(mCountdown, clock);
     setTextColor(mCountdown, Col::WHITE);
+
+    // --- The action arc: what SELECT does right now -----------------------
+    const char* verb = done ? "CLEAR" : running ? "PAUSE" : paused ? "RESUME" : "START";
+    setText(mActionWord, verb);
+
+    // --- The zone banner, inverted, for 1.5 s after a zone change ---------
+    const uint32_t now = mModel.nowMs();
+    if (running && s.quadrant != mLastZone && s.quadrant < 4u)
+    {
+        mBannerUntil = now + 1500u;
+    }
+    mLastZone = s.quadrant;
+
+    const bool banner = running && (now < mBannerUntil) && (s.quadrant < 4u);
+    Draw::setHidden(mZoneBanner, !banner);
+    Draw::setHidden(mZoneBannerText, !banner);
+    if (banner)
+    {
+        setText(mZoneBannerText, kQuadrantName[s.quadrant]);
+        // The name is said twice for a second and a half - once inverted, once
+        // where it always sits - so the change is unmissable with the watch at
+        // arm's length and both hands in the sink.
+        Draw::setHidden(mQuadrantName, true);
+        Draw::setHidden(mActionWord, true);
+    }
+    else
+    {
+        Draw::setHidden(mQuadrantName, false);
+        Draw::setHidden(mActionWord, false);
+    }
+
+    // --- Done: the green check, beside the streak ------------------------
+    Draw::setHidden(mDoneCheck, !done);
+    if (done)
+    {
+        setTextColor(mDoneStreak, kDone);
+    }
+    else
+    {
+        setTextColor(mDoneStreak, kMist);
+    }
 
     setText(mDoneStreak, stateLine);
     Draw::setHidden(mDoneStreak, stateLine[0] == '\0');

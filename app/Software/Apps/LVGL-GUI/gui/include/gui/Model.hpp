@@ -88,6 +88,11 @@ public:
 
     Face face() const { return mFace; }
 
+    /// Milliseconds on the kernel clock, for the screen's own short-lived cues
+    /// (the zone banner). The model does not use it for timer arithmetic: the
+    /// service owns every figure the faces print.
+    uint32_t nowMs() { return mKernel.sys.getTimeMs(); }
+
     /// True between entering the Export face and the snapshot that answers the
     /// request: the face's waiting state, so "Exporting..." is never a guess
     /// about a latched result from an earlier visit.

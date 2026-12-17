@@ -83,7 +83,11 @@ private:
     lv_obj_t* mQuadrantName;   ///< the zone being brushed, "Ready", "Done"
     lv_obj_t* mCountdown;      ///< M:SS, the biggest thing on the glass
     lv_obj_t* mDoneStreak;     ///< "3-day streak", shown only on Done
-    lv_obj_t* mHintSelect;     ///< "SELECT", beside the top-right button
+    lv_obj_t* mDoneCheck;      ///< the green check beside it
+    lv_obj_t* mActionArc;      ///< the amber arc over the SELECT button
+    lv_obj_t* mActionWord;     ///< START / PAUSE / RESUME / CLEAR, in the arc
+    lv_obj_t* mZoneBanner;     ///< the inverted banner at a zone change
+    lv_obj_t* mZoneBannerText; ///< the zone name, black on cyan
     lv_obj_t* mHintBack;       ///< "BACK", beside the bottom-right button
 
     // --- Today face ---------------------------------------------------------
@@ -113,7 +117,9 @@ private:
     lv_obj_t* mMenuDest;       ///< "4 sessions -> USB"
     lv_obj_t* mMenuHint;       ///< "SELECT exports"
 
-    char mLastLog[80];   ///< the last line logged, so a redraw can stay quiet
+    char     mLastLog[80];   ///< the last line logged, so a redraw can stay quiet
+    uint8_t  mLastZone;      ///< the zone the last redraw saw
+    uint32_t mBannerUntil;   ///< the inverted banner's expiry, on the kernel clock
 };
 
 #endif  // GUI_MAINSCREEN_HPP
