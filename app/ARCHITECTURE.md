@@ -12,7 +12,7 @@ Two, like every app here, both started by the kernel:
 
 ```
 kernel ─┬─ Service      (timer state machine, session file) ── sessions.jsonl
-        └─ BrushLVGL    (LVGL 9) ── one stub screen ── the SDK's Draw helpers
+        └─ BrushLVGL    (LVGL 9) ── four faces ── the SDK's Draw helpers
 ```
 
 ## Why the split matters here
@@ -48,22 +48,86 @@ the next read and the surviving lines still count.
 ## Layout
 
 ```
-app/Software/Libs/Header/{BrushTimer,Session,Streak,Csv,Messages,Service}.hpp
+app/Software/Libs/Header/{BrushTimer,Session,Streak,Csv,Faces,Messages,Service}.hpp
 app/Software/Libs/Header/SessionFileDevice.hpp      the SDK-side storage adapter
+app/Software/Libs/Header/CsvFileDevice.hpp          the SDK-side CSV sink
 app/Software/Libs/Sources/*.cpp                     the same, implemented
-app/Software/Apps/LVGL-GUI/                         the GUI process (one stub screen)
+app/Software/Apps/LVGL-GUI/                         the GUI process: the four faces
+app/Software/Apps/LVGL-GUI/assets/                  the generated font faces (committed .c)
 app/Software/Apps/BrushLVGL-CMake/                  the .uapp build
+app/Software/simulator/                             the same processes on the SDK's mock kernel
 app/Tests/Host/                                     the SDK-free host suites
+app/Tests/Sim/                                      the simulator scripts and their fixture
+docs/screens/                                       the four faces, as the simulator drew them
+tools/                                              test-all.sh, build-all.sh, sim-test.sh
 ```
 
-## Placeholders, and what replaces them
+## The faces
 
-- **`app/Resources/icon_60x60.png` and `icon_30x30.png`** are flat placeholders:
-  a dark disc with one light band, no text, no product claim. The packer requires
-  both to exist. The faces card replaces them.
-- **The GUI screen** is a single centred label. The four faces, the ring, the
-  haptic and the buzzer are the faces card; this card's job is that the process
-  links and the service has somewhere to push a snapshot.
+The GUI holds four of them and draws one at a time: `Timer` (quadrant name,
+`M:SS` countdown, a four-quadrant ring at radius 100, one state legend),
+`Today` (morning and evening ticks, streak, last session), `Week` (14 days, two
+ticks each, weekday initials only) and `Export` (one line of CSV state). L1/L2
+walk them; the timer keeps running while another face is on the glass, because
+it lives in the service.
+
+Every text block is placed by the circle's own arithmetic: at a band `y` from
+the centre its width must be at most `2*sqrt(108^2 - y^2)`, and no glyph may
+reach the ring, so `2*sqrt(96^2 - y^2)` binds first. `MainScreen.cpp` states the
+band, both bounds and the measured width of the widest string beside each block;
+`app/Tests/Sim/check-circles.py` re-measures the rendered PNGs and reports every
+band's ink against the same two bounds.
+
+Only Montserrat 14 is compiled into LVGL, so the app generates its own faces
+(72 px digits for the countdown, 18 px and 14 px text) with the SDK's asset
+generator - `assets/assets.json` is the input, the `.c` files it emits are
+committed, and `lvgl-gui.cmake` globs them into the GUI target.
+
+## The simulator
+
+`app/Software/simulator` builds the real service and GUI against the SDK's mock
+kernel and SDL2; `tools/sim-test.sh` builds it, runs every `app/Tests/Sim/*.txt`
+against a fresh mock file system, and fails on a missing expected log line, a
+missing screenshot or a non-zero exit - CI runs it and believes the exit code.
+The clock is pinned through `app/Tests/Sim/time_pin.c` (an `LD_PRELOAD` of
+`time(2)`): `MonotonicTime` takes its UTC origin from `time()` and its elapsed
+count from the kernel's steady clock, so a run sees a fixed date and real
+durations, and a suite that runs at 23:58 does not fail at midnight.
+
+## Placeholders, and what remains
+
+- **`app/Resources/icon_60x60.png` and `icon_30x30.png`** are still flat
+  placeholders: a dark disc with one light band, no text, no product claim. The
+  packer requires both to exist. They are the one thing the faces card did not
+  replace; `docs/screens/` holds what the app actually draws.
+- **`app-manifest.json` has no `previews` key.** The store schema has no such
+  property (`Docs/app-config-json.md`), and an unknown key is an additional
+  property that fails validation, so the screenshots live in `docs/screens/`
+  rather than in the manifest.
+
+## Decisions the faces card had to settle
+
+- **The legend names one action, not three.** `R1 pause / R1 resume / hold R2
+  end` on one line needs ~230 px; the foot of the glass offers ~150 px at the
+  band that clears the ring. The face shows the one press that applies now
+  (`R1 start`, `R1 pause`, `R1 resume`, then the summary's own hint).
+- **The Export face folds the row count into its one line** (`CSV written - 4
+  rows`): the card asks for one line of state, and the count is the useful half
+  of "what was written".
+- **The quadrant names are duplicated in the GUI.** The arm GUI target links the
+  SDK and the GUI's own sources but no Libs objects, so calling
+  `brush::BrushTimer::quadrantName()` from a screen would fail the arm link while
+  passing on the host, where the simulator links Libs into the same binary.
+  `BrushTimer.hpp` stays the source of truth for the wording.
+- **The Today face always draws both ticks and the streak**; the empty state is
+  the state line (`Not yet today`), not a replacement for the face, because an
+  unlit tick and a streak of 0 are facts.
+- **`weekdayToday` was added to the snapshot** (0 = Monday): the GUI has no
+  clock, and the Week face's initials are a calendar fact the service owns.
+- **The streak keeps its literal meaning** (`computeStreak`: a day with no
+  session yet makes the streak 0). The friendlier convention - a streak survives
+  until a whole day is missed - is NOT implemented; it would change the Today
+  face's copy and is a product decision, not a bug fix.
 
 ## Decisions this card had to settle
 

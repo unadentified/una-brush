@@ -14,10 +14,13 @@ honestly offer — see the brief.
 
 ## Status
 
-The engine is built and tested on the host: the timer state machine, the session
-record and its JSONL store, the streak arithmetic and the CSV writer. The four
-faces, the simulator runs and the release are the cards after this one.
+The app is complete for v1: the timer engine and its record, the four faces
+(Timer with a four-quadrant ring, Today, Week, Export), the haptic at each
+quadrant and the beep at the end, and the simulator runs that prove them. What
+is left is the release card.
 
-- `bash tools/test-all.sh` — the four host suites (no SDK needed)
+- `bash tools/test-all.sh` — the host suites (no SDK needed)
 - `UNA_SDK=/path/to/una-sdk bash tools/build-all.sh` — the arm `.uapp`, written to
   `app/Output/`
+- `bash tools/sim-test.sh` — builds the desktop simulator and runs the scripted
+  sessions in `app/Tests/Sim/`; screenshots land in `docs/screens/`
