@@ -1,0 +1,45 @@
+# Brush: the Today/Week agreement, on both sides of the run's own session.
+#
+# Written to settle one report: "Today shows the evening done and a streak of 3,
+# but Week shows only Saturday and Sunday and today's evening dark". Either the
+# two faces read the same mask and the screenshot was taken at a different
+# moment, or they disagree and one of them is wrong. The masks in the log decide
+# it, and the answer is the first: 0x03c00000 before this run's session and
+# 0x0bc00000 after it, bit 27 being today's evening.
+#
+# The fixture (seed-sessions.sh) puts two sessions on each of the two days before
+# today and nothing today, and the suite pins the clock to 2026-06-15 20:30 UTC,
+# a Monday evening. Days 11 and 12 of the 14-day grid are Saturday and Sunday.
+#
+# expect: face Today 'Not yet today'
+# expect: face Week mask=0x03c00000
+# expect: face Week mask=0x0bc00000
+# expect: face Today morning=0 evening=1 streak=3
+# expect: face Timer summary 'Ended early'
+# expect: last=20:30
+
+1000 screenshot boot
+1100 click L2
+2100 screenshot today_before
+2700 click L2
+3700 screenshot week_before
+
+# Start a session and end it at once: the point is the RECORD, not the two
+# minutes. R2 held past the app's long-press threshold ends it early.
+4500 press R1
+4600 release R1
+6000 press R2
+7100 release R2
+
+# The face in view is still Week, so its redraw after the snapshot IS the
+# "after" frame: same grid, today's evening now lit.
+8200 screenshot week_after
+
+# Week -> Export -> Timer (the summary) -> Today. Counted from the known face,
+# not assumed: walking two presses from Week lands on Today via the wrap.
+8900 click L2
+9600 click L2
+10300 screenshot summary
+11000 click L2
+12000 screenshot today_after
+12800 exit

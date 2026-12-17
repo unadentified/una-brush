@@ -212,6 +212,34 @@ TEST(faces, an_empty_history_is_all_zero)
     EXPECT_EQ(e.lastDayAge, kLastDayAgeNone);
 }
 
+TEST(faces, todays_evening_is_the_same_bit_in_the_row_and_in_the_grid)
+{
+    // P0. The Today face's two half-day ticks and the Week grid's last row are
+    // two readings of one fact: slot kFacesDays-1 is today, bit 2i morning and
+    // 2i+1 evening. A frame pair once showed "Evening done" beside a dark
+    // evening dot - because the Week shot was taken before the session was
+    // recorded, not because the numbers disagreed. This pins the agreement so
+    // that only a real defect can produce that pair again.
+    SessionRecord r[1];
+    r[0] = at(dayAt(0, 20, 30));   // tonight, EVENING
+
+    const FacesView v = buildFacesView(r, 1u, kJan31, 0);
+    const uint32_t  last = brush::kFacesDays - 1u;
+
+    EXPECT_EQ(v.todayTicks & kTodayTickEvening, kTodayTickEvening);
+    EXPECT_EQ((v.weekMask >> (2u * last + 1u)) & 0x1u, 1u);   // today's evening
+    EXPECT_EQ((v.weekMask >> (2u * last)) & 0x1u, 0u);        // today's morning
+    EXPECT_EQ(v.streak, 1);
+
+    // And the morning is the mirror image: same slot, the other bit, and the
+    // any-tick while the evening stays dark.
+    r[0] = at(dayAt(0, 7, 10));
+    const FacesView m = buildFacesView(r, 1u, kJan31, 0);
+    EXPECT_EQ(m.todayTicks, kTodayTickAny);
+    EXPECT_EQ((m.weekMask >> (2u * last)) & 0x1u, 1u);
+    EXPECT_EQ((m.weekMask >> (2u * last + 1u)) & 0x1u, 0u);
+}
+
 TEST(faces, a_future_session_is_not_drawn_as_today)
 {
     // Clock skew: a session dated tomorrow must not fill today's bits. It is

@@ -45,7 +45,7 @@
 10500 click L2
 11500 screenshot today
 12000 click L2
-13000 screenshot week
+13000 screenshot week_before
 13500 click L2
 14500 screenshot export
 
@@ -64,4 +64,11 @@
 # face the documentation shows.
 41600 click L2
 42600 screenshot today
-43200 exit
+
+# And the Week shot that ships is taken HERE, from the same instant as the Today
+# shot above. Captured earlier in the walk it showed the grid before this run's
+# session, so the pair published as documentation contradicted itself: a lit
+# evening on one face and a dark dot on the other.
+43200 click L2
+44200 screenshot week
+44800 exit
