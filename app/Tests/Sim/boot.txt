@@ -1,0 +1,35 @@
+# Brush simulator smoke test: the app boots, draws, and every button reaches the
+# GUI process without crashing anything.
+#
+# seed: none
+#
+# Nothing has drawn before about 1000 ms (LVGL starts, the port allocates, the
+# service answers the first REQUEST_STATE), so the first screenshot is at 1000.
+# Each button is pressed and left down: a CLICK is emitted on release, and R2's
+# click exits the app, so pressing without releasing keeps the run alive.
+#
+# The expect lines are lines the app itself logs (LOG_INFO in the GUI and the
+# service), taken from a real run's sim.log - not invented:
+#   Model::onStart          the GUI process' lifecycle hook ran
+#   Service::onStartGUI     the service saw the GUI start
+#   GUI is now running      the service's own message for that same event
+#
+# expect: Model::onStart
+# expect: Service::onStartGUI
+# expect: GUI is now running
+
+1000 screenshot boot
+
+1200 press L1
+1500 screenshot l1
+
+1700 press L2
+2000 screenshot l2
+
+2200 press R1
+2500 screenshot r1
+
+2700 press R2
+3000 screenshot r2
+
+3200 exit

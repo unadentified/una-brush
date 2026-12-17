@@ -35,7 +35,7 @@ jobs:
       # failing simulator fails this step, it is not swallowed.
       build_command: |
         sudo apt-get update
-        sudo apt-get install -y --no-install-recommends ninja-build libsdl2-dev
+        sudo apt-get install -y --no-install-recommends build-essential ninja-build libsdl2-dev
         bash tools/build-all.sh
         if [ -f tools/sim-test.sh ]; then bash tools/sim-test.sh; fi
       artifact_paths: |
