@@ -68,21 +68,18 @@ private:
     lv_obj_t* mChevronUp;   ///< L1, toward the first face
     lv_obj_t* mChevronDown; ///< L2, toward the next
 
-    // --- The cabinet, the deck ------------------------------------------------
-    lv_obj_t* mCabinet;        ///< the sculpted head of the machine
-    lv_obj_t* mMarquee[2];     ///< its stepped corner lines
-    lv_obj_t* mMarqueeDot[2];  ///< the two lit rivets
-    lv_obj_t* mDeckOuter;      ///< the recessed four-key slot
-    lv_obj_t* mDeckInner;      ///< the black well inside it
-    lv_obj_t* mKeyFace[4];     ///< one key per quadrant
-    lv_obj_t* mKeyCheck[4];    ///< a completed quadrant's tick
-    lv_obj_t* mKeyArrow[4];    ///< the active quadrant's caret
-    lv_obj_t* mKeyDot[4];      ///< an empty quadrant's dead lamp
-    lv_obj_t* mDigitsShadow;   ///< the countdown's back face, 8 px low
-    lv_obj_t* mDigitsMid;      ///< its middle face, 5 px low: the extrusion
-    lv_obj_t* mActionBar[2];   ///< the two bars beside the action word
+    // --- The dial, behind everything else on the Timer face -----------------
+    lv_obj_t* mDialPlate;      ///< r95 navy plate: the recess the dial sits in
+    lv_obj_t* mDialFace;       ///< r86 black face inside the plate
+    lv_obj_t* mTick[12];       ///< the twelve graduations on the plate
+    lv_obj_t* mDigitsShadow;   ///< the countdown's back face, 4 px low
+    lv_obj_t* mDigitsMid;      ///< its middle face, 2 px low: the extrusion
+    lv_obj_t* mKeyLip;         ///< the action key's lip, 4 px below the face
+    lv_obj_t* mKeyFace;        ///< the capsule the action label sits in
 
     // --- Timer face ---------------------------------------------------------
+    lv_obj_t* mRingTrack[4];   ///< the dim quadrant track
+    lv_obj_t* mRingFill[4];    ///< finished / in-progress quadrant
     lv_obj_t* mQuadrantName;   ///< "Upper right", "Ended early", ...
     lv_obj_t* mCountdown;      ///< M:SS, the biggest thing on the glass
     lv_obj_t* mLegend;         ///< the one action that works right now
