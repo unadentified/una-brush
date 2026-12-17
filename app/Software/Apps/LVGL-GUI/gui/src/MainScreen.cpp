@@ -67,6 +67,22 @@ constexpr int32_t kRingWidth  = 6;
 /// order is not the ring's clockwise order past q1.
 constexpr int32_t kArcStart[4] = {270, 0, 180, 90};
 
+// --- The face pager --------------------------------------------------------
+/// Four dots across the top say how many faces there are and which one is in
+/// view; a chevron each side says the left-hand buttons move between them.
+/// At y = 34 the dots' ink spans x 99..141 (r 88.5) and each chevron x 82..158
+/// (r 91.8), inside radius 96; check-circles.py is the authority, not this sum.
+constexpr int32_t kPagerY       = 34;
+constexpr int32_t kPagerPitch   = 14;
+constexpr int32_t kPagerDotR    = 3;
+constexpr int32_t kChevronUpX   = 88;
+constexpr int32_t kChevronDownX = 152;
+
+/// The idle hint, under the legend. Only the Timer face has room below its one
+/// line, and it is the only face that has to explain itself: a wearer who has
+/// never seen the app needs to learn that a menu is there at all.
+constexpr int32_t kHintY = 192;
+
 // --- Timer face bands ------------------------------------------------------
 /// Quadrant name: box y 50..72, h 22 (brush_18), band y = 59.
 ///   width <= 2*sqrt(108^2 - 59^2) = 180.9,  <= 2*sqrt(96^2 - 59^2) = 151.5
@@ -252,6 +268,23 @@ void setSpan(lv_obj_t* arcObj, int32_t startDeg, int32_t endDeg)
     Draw::setArc(arcObj, startDeg, endDeg);
 }
 
+/// A two-segment chevron, drawn as an lv_line because the generated fonts hold
+/// ASCII only and the arrow has to be a shape. The point arrays outlive the call
+/// because lv_line keeps the pointer rather than copying; there is one of each
+/// on this screen.
+lv_obj_t* chevron(lv_obj_t* parent, int32_t cx, int32_t cy, bool up)
+{
+    static lv_point_precise_t upPts[3]   = {{0, 6}, {6, 0}, {12, 6}};   // ^
+    static lv_point_precise_t downPts[3] = {{0, 0}, {6, 6}, {12, 0}};   // v
+
+    lv_obj_t* lineObj = lv_line_create(parent);
+    lv_line_set_points(lineObj, up ? upPts : downPts, 3);
+    lv_obj_set_style_line_width(lineObj, 2, LV_PART_MAIN);
+    lv_obj_set_style_line_color(lineObj, Draw::rgb(Col::GRAY), LV_PART_MAIN);
+    lv_obj_set_pos(lineObj, cx - 6, cy - 3);
+    return lineObj;
+}
+
 }  // namespace
 
 MainScreen::MainScreen(Model& model)
@@ -263,6 +296,7 @@ MainScreen::MainScreen(Model& model)
     Draw::applyScreen(mRoot);   // black to start with
     lv_obj_add_event_cb(mRoot, &MainScreen::keyEventCb, LV_EVENT_KEY, this);
 
+    buildPager();
     buildTimer();
     buildToday();
     buildWeek();
@@ -292,6 +326,23 @@ void MainScreen::onKey(uint8_t code)
 }
 
 // --- Construction ----------------------------------------------------------
+
+void MainScreen::buildPager()
+{
+    // Centred: four dots on a 14 px pitch span 42 px, i.e. x 99..141.
+    const int32_t x0 = kCx - (3 * kPagerPitch) / 2;
+    for (uint8_t k = 0; k < 4; ++k)
+    {
+        mPager[k] = Draw::dot(mRoot, x0 + k * kPagerPitch, kPagerY, kPagerDotR,
+                              (k == 0) ? Col::WHITE : Col::GRAY_DARK);
+    }
+
+    mChevronUp   = chevron(mRoot, kChevronUpX, kPagerY, true);
+    mChevronDown = chevron(mRoot, kChevronDownX, kPagerY, false);
+
+    mIdleHint = Draw::label(mRoot, &brush_14, "L2 menu", 20, kHintY, 200,
+                            LV_TEXT_ALIGN_CENTER, Col::GRAY);
+}
 
 void MainScreen::buildTimer()
 {
@@ -424,6 +475,8 @@ void MainScreen::redraw()
 {
     const Model::Face face = mModel.face();
 
+    drawPager();
+
     showTimer(face == Model::Face::Timer);
     showToday(face == Model::Face::Today);
     showWeek(face == Model::Face::Week);
@@ -437,6 +490,22 @@ void MainScreen::redraw()
         case Model::Face::Export: drawExport(); break;
         default: break;
     }
+}
+
+void MainScreen::drawPager()
+{
+    const uint8_t inView = static_cast<uint8_t>(mModel.face());
+    for (uint8_t k = 0; k < 4; ++k)
+    {
+        setBgColor(mPager[k], (k == inView) ? Col::WHITE : Col::GRAY_DARK);
+    }
+
+    // The hint belongs to the idle Timer face and to nothing else: on the other
+    // faces the bottom of the glass is already spoken for.
+    const brush::Message::State& s = mModel.state();
+    const bool idle = mModel.haveState() &&
+                      (s.timerState == static_cast<uint8_t>(brush::TimerState::Idle));
+    Draw::setHidden(mIdleHint, !(idle && (inView == static_cast<uint8_t>(Model::Face::Timer))));
 }
 
 void MainScreen::drawTimer()
