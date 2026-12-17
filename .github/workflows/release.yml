@@ -98,13 +98,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -la dist
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
-            || gh release create "$GITHUB_REF_NAME" --generate-notes
-          gh release upload "$GITHUB_REF_NAME" dist/*.uapp --clobber
+          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" dist/*.uapp --clobber
           FILE=$(find dist -name '*.uapp' | head -n 1)
           NAME=$(basename "$FILE"); BYTES=$(stat -c %s "$FILE")
           DIGEST=$(sha256sum "$FILE" | cut -d' ' -f1)
-          BODY=$(gh release view "$GITHUB_REF_NAME" --json body -q .body)
+          BODY=$(gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --json body -q .body)
           NOTES=$(printf '%s\n\n- `%s` - %s bytes\n- sha256 `%s`' "$BODY" "$NAME" "$BYTES" "$DIGEST")
-          gh release edit "$GITHUB_REF_NAME" --notes "$NOTES"
+          gh release edit "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --notes "$NOTES"
           echo "$NAME $BYTES B sha256 $DIGEST" >> "$GITHUB_STEP_SUMMARY"
