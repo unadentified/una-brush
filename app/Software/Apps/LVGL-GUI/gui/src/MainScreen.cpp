@@ -358,8 +358,10 @@ void MainScreen::buildPager()
     const int32_t x0 = kCx - (3 * kPagerPitch) / 2;
     for (uint8_t k = 0; k < 4; ++k)
     {
+        // The inactive dots are kOpen, not GRAY_DARK: a dot that says "not this
+        // face" is information, and 40 40 40 on black measures 2.0:1.
         mPager[k] = Draw::dot(mRoot, x0 + k * kPagerPitch, kPagerY, kPagerDotR,
-                              (k == 0) ? kInk : Col::GRAY_DARK);
+                              (k == 0) ? kInk : kOpen);
     }
 
     mChevronUp   = chevron(mRoot, kChevronUpX, kPagerY, true);
@@ -604,7 +606,7 @@ void MainScreen::drawPager()
     const uint8_t inView = static_cast<uint8_t>(mModel.face());
     for (uint8_t k = 0; k < 4; ++k)
     {
-        setBgColor(mPager[k], (k == inView) ? kInk : Col::GRAY_DARK);
+        setBgColor(mPager[k], (k == inView) ? kInk : kOpen);
         Draw::setHidden(mPager[k], busy);
     }
     Draw::setHidden(mChevronUp, busy);
@@ -868,9 +870,11 @@ void MainScreen::drawMenu()
     }
     else
     {
+        // White, not red: C0 00 00 on black is 3.2:1, under the 4.5:1 a text line
+        // needs, and the words already say which failure it was.
         const bool noSessions = (s.exportFail == brush::Message::EXPORT_FAIL_NO_SESSIONS);
         std::snprintf(buf, sizeof buf, "%s", noSessions ? "no sessions" : "write failed");
-        setTextColor(mMenuDest, Col::RED);
+        setTextColor(mMenuDest, Col::WHITE);
     }
     setText(mMenuDest, buf);
 
