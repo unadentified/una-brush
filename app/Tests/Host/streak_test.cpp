@@ -184,15 +184,16 @@ TEST(streak, a_day_with_two_sessions_is_full_and_counts_once)
     EXPECT_EQ(v.days[v.dayCount - 1u].count, 2);
 }
 
-TEST(streak, today_with_no_session_makes_the_streak_zero)
+TEST(streak, today_with_no_session_keeps_the_run_standing)
 {
-    // "Ending on today": yesterday's run does not count through today.
+    // The run ends at the first whole day missed, so an unbrushed today still shows
+    // yesterday's number.
     SessionRecord r[2];
     r[0] = at(kJan31 - kDaySec);
     r[1] = at(kJan31 - 2ull * kDaySec);
 
     const StreakView v = computeStreak(r, 2u, kJan31Day);
-    EXPECT_EQ(v.current, 0);
+    EXPECT_EQ(v.current, 2);
     EXPECT_TRUE(!v.todayFull);
 }
 
