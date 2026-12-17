@@ -6,12 +6,16 @@ Output/
 *.uapp
 app/Tests/Host/build*/
 
-# Simulator artefacts (later cards; ignored from the start so a run cannot
-# accidentally be committed)
+# Simulator artefacts (ignored from the start so a run cannot accidentally be
+# committed). .sim-out/ is tools/sim-test.sh's output; sim-out/ is the SDK's
+# default --out for a run started by hand from the repo root; the build tree
+# holds the BrushSimulator binary. app/Tests/Sim/ and docs/screens/ are tracked.
 .sim-out/
 .sim-fs/
 .sim-*/
 simfs/
+sim-out/
+app/Software/simulator/build/
 
 # Python
 __pycache__/
