@@ -69,6 +69,12 @@ private:
     lv_obj_t* mChevronDown; ///< L2, toward the next
     lv_obj_t* mIdleHint;    ///< "L2 menu" on an idle Timer face, and nowhere else
 
+    // --- The dial, behind everything else on the Timer face -----------------
+    lv_obj_t* mDialPlate;      ///< r95 navy plate: the recess the dial sits in
+    lv_obj_t* mDialFace;       ///< r86 black face inside the plate
+    lv_obj_t* mTick[12];       ///< the twelve graduations on the plate
+    lv_obj_t* mDigitsShadow;   ///< the countdown, four pixels low, in plate navy
+
     // --- Timer face ---------------------------------------------------------
     lv_obj_t* mRingTrack[4];   ///< the dim quadrant track
     lv_obj_t* mRingFill[4];    ///< finished / in-progress quadrant
@@ -78,6 +84,7 @@ private:
 
     // --- Today face ---------------------------------------------------------
     lv_obj_t* mTodayTitle;
+    lv_obj_t* mRowPlate[2];    ///< the two row plates, navy on black
     lv_obj_t* mMorningLabel;
     lv_obj_t* mEveningLabel;
     lv_obj_t* mMorningTick;

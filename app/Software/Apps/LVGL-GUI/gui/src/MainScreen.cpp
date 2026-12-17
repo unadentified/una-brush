@@ -67,6 +67,22 @@ constexpr int32_t kRingWidth  = 6;
 /// order is not the ring's clockwise order past q1.
 constexpr int32_t kArcStart[4] = {270, 0, 180, 90};
 
+// --- Deep Current's palette ------------------------------------------------
+/// The direction: a recessed instrument dial whose ring is the countdown. Depth
+/// is made from two navy steps, not a gradient, because the panel quantises to a
+/// 4x4x4 cube and a gradient would band into stripes that look like a fault.
+constexpr uint32_t kDialNavy = 0x000040;   ///< plate behind the dial
+constexpr uint32_t kDialEdge = 0x004040;   ///< the plate's rim, and the spent ring
+constexpr uint32_t kInk      = 0x00C0C0;   ///< live, complete, cyan
+constexpr uint32_t kMist     = 0x80C0C0;   ///< secondary ink, a paler cyan
+
+/// Twelve graduations, every 30 degrees, drawn in the 5 px between the dial face
+/// (r86) and the plate's edge (r91). {x1, y1, x2, y2}, absolute on the glass.
+constexpr int16_t kTickSeg[12][4] = {
+    {120, 34, 120, 29}, {163, 46, 166, 41}, {194, 77, 199, 74}, {206, 120, 211, 120},
+    {194, 163, 199, 165}, {163, 194, 166, 199}, {120, 206, 120, 211}, {77, 194, 74, 199},
+    {46, 163, 41, 166}, {34, 120, 29, 120}, {46, 77, 41, 74}, {77, 46, 74, 41}};
+
 // --- The face pager --------------------------------------------------------
 /// Four dots across the top say how many faces there are and which one is in
 /// view; a chevron each side says the left-hand buttons move between them.
@@ -296,8 +312,10 @@ MainScreen::MainScreen(Model& model)
     Draw::applyScreen(mRoot);   // black to start with
     lv_obj_add_event_cb(mRoot, &MainScreen::keyEventCb, LV_EVENT_KEY, this);
 
-    buildPager();
+    // Timer first: its dial is a 190 px plate, and LVGL stacks in creation order,
+    // so the pager has to be created after it to stay on top of it.
     buildTimer();
+    buildPager();
     buildToday();
     buildWeek();
     buildExport();
@@ -346,36 +364,68 @@ void MainScreen::buildPager()
 
 void MainScreen::buildTimer()
 {
+    // The dial is built first so it is behind the ring: a navy plate with a
+    // black face sunk into it, and a graduation every 30 degrees on the rim.
+    mDialPlate = Draw::box(mRoot, kCx - 95, kCy - 95, 190, 190, kDialNavy,
+                           LV_RADIUS_CIRCLE);
+    mDialFace  = Draw::box(mRoot, kCx - 86, kCy - 86, 172, 172, Col::BLACK,
+                           LV_RADIUS_CIRCLE);
+
+    // lv_line keeps the pointer it is given, so the points live as long as the
+    // screen does; twelve segments are all this face will ever need.
+    static lv_point_precise_t tickPts[12][2];
+    for (uint8_t i = 0; i < 12; ++i)
+    {
+        tickPts[i][0] = {kTickSeg[i][0], kTickSeg[i][1]};
+        tickPts[i][1] = {kTickSeg[i][2], kTickSeg[i][3]};
+        mTick[i] = lv_line_create(mRoot);
+        lv_line_set_points(mTick[i], tickPts[i], 2);
+        lv_obj_set_style_line_width(mTick[i], 2, LV_PART_MAIN);
+        lv_obj_set_style_line_color(mTick[i], Draw::rgb(Col::TEAL), LV_PART_MAIN);
+        lv_obj_set_pos(mTick[i], 0, 0);
+    }
+
     // The dim track: four quadrant arcs, square-ended so they meet exactly and
     // read as one ring.
     for (uint8_t k = 0; k < 4; ++k)
     {
         mRingTrack[k] = Draw::arc(mRoot, kCx, kCy, kRingRadius, kRingWidth,
-                                  kArcStart[k], kArcStart[k] + 90, Col::GRAY_DARK, false);
+                                  kArcStart[k], kArcStart[k] + 90, kDialEdge, false);
     }
     // The fills sit on top of the track, rounded so the growing end reads as a
     // leading edge rather than a cut.
     for (uint8_t k = 0; k < 4; ++k)
     {
         mRingFill[k] = Draw::arc(mRoot, kCx, kCy, kRingRadius, kRingWidth,
-                                 kArcStart[k], kArcStart[k] + 90, Col::TEAL, true);
+                                 kArcStart[k], kArcStart[k] + 90, kInk, true);
     }
 
     mQuadrantName = Draw::label(mRoot, &brush_18, "Brush", kNameX, kNameY, kNameW,
-                                LV_TEXT_ALIGN_CENTER, Col::GRAY);
+                                LV_TEXT_ALIGN_CENTER, kMist);
 
     const int32_t countH = lv_font_get_line_height(&brush_time_72);
+
+    // A hard bevel instead of a glow: the same string, one step down and in the
+    // plate's navy, so the countdown sits in the dial rather than on it.
+    mDigitsShadow = Draw::label(mRoot, &brush_time_72, "2:00", kCountX,
+                                kCy - countH / 2 + 4, kCountW, LV_TEXT_ALIGN_CENTER,
+                                kDialEdge);
     mCountdown = Draw::label(mRoot, &brush_time_72, "2:00", kCountX, kCy - countH / 2,
                              kCountW, LV_TEXT_ALIGN_CENTER, Col::WHITE);
 
     mLegend = Draw::label(mRoot, &brush_18, "R1 start", kLegendX, kLegendY, kLegendW,
-                          LV_TEXT_ALIGN_CENTER, Col::GRAY);
+                          LV_TEXT_ALIGN_CENTER, kMist);
 }
 
 void MainScreen::buildToday()
 {
+    // Two navy plates give the rows a surface to sit on; they are decorative, so
+    // an unlit half-day is a dim tick on the same plate, not a missing row.
+    mRowPlate[0] = Draw::box(mRoot, 45, 82, 150, 28, kDialNavy, 8);
+    mRowPlate[1] = Draw::box(mRoot, 45, 114, 150, 28, kDialNavy, 8);
+
     mTodayTitle = Draw::label(mRoot, &brush_18, "Today", 20, kTodayTitleY, 200,
-                              LV_TEXT_ALIGN_CENTER, Col::TEAL);
+                              LV_TEXT_ALIGN_CENTER, kInk);
 
     mMorningLabel = Draw::label(mRoot, &brush_18, "Morning", kRowX, kMorningY, kRowW,
                                 LV_TEXT_ALIGN_RIGHT, Col::WHITE);
@@ -386,7 +436,7 @@ void MainScreen::buildToday()
     mEveningTick = Draw::dot(mRoot, kTickCx, kEveningTickCy, 5, Col::GRAY_DARK);
 
     mStreak = Draw::label(mRoot, &brush_18, "Streak 1", 20, kStreakY, 200,
-                          LV_TEXT_ALIGN_CENTER, Col::YELLOW_DARK);
+                          LV_TEXT_ALIGN_CENTER, kMist);
 
     mTodayState = Draw::label(mRoot, &brush_14, "Not yet today", 20, kStateY, 200,
                               LV_TEXT_ALIGN_CENTER, Col::GRAY);
@@ -395,7 +445,7 @@ void MainScreen::buildToday()
 void MainScreen::buildWeek()
 {
     mWeekTitle = Draw::label(mRoot, &brush_18, "Week", 20, kWeekTitleY, 200,
-                             LV_TEXT_ALIGN_CENTER, Col::TEAL);
+                             LV_TEXT_ALIGN_CENTER, kInk);
 
     for (uint8_t i = 0; i < 14; ++i)
     {
@@ -416,7 +466,7 @@ void MainScreen::buildWeek()
 void MainScreen::buildExport()
 {
     mExportTitle = Draw::label(mRoot, &brush_18, "Export", 20, kExportTitleY, 200,
-                               LV_TEXT_ALIGN_CENTER, Col::TEAL);
+                               LV_TEXT_ALIGN_CENTER, kInk);
     mExportState = Draw::label(mRoot, &brush_14, "Exporting...", 20, kExportStateY, 200,
                                LV_TEXT_ALIGN_CENTER, Col::GRAY);
 }
@@ -431,7 +481,14 @@ void MainScreen::showTimer(bool show)
         Draw::setHidden(mRingTrack[k], hide);
         Draw::setHidden(mRingFill[k], hide);
     }
+    Draw::setHidden(mDialPlate, hide);
+    Draw::setHidden(mDialFace, hide);
+    for (uint8_t i = 0; i < 12; ++i)
+    {
+        Draw::setHidden(mTick[i], hide);
+    }
     Draw::setHidden(mQuadrantName, hide);
+    Draw::setHidden(mDigitsShadow, hide);
     Draw::setHidden(mCountdown, hide);
     Draw::setHidden(mLegend, hide);
 }
@@ -446,6 +503,8 @@ void MainScreen::showToday(bool show)
     Draw::setHidden(mEveningTick, hide);
     Draw::setHidden(mStreak, hide);
     Draw::setHidden(mTodayState, hide);
+    Draw::setHidden(mRowPlate[0], hide);
+    Draw::setHidden(mRowPlate[1], hide);
 }
 
 void MainScreen::showWeek(bool show)
@@ -527,7 +586,7 @@ void MainScreen::drawTimer()
 
         if (k < s.quadrantsDone)
         {
-            setRingColor(mRingFill[k], Col::TEAL);
+            setRingColor(mRingFill[k], kInk);
             setSpan(mRingFill[k], start, start + 90);
         }
         else if ((k == s.quadrant) && (running || paused || done))
@@ -543,7 +602,9 @@ void MainScreen::drawTimer()
                 within = static_cast<int32_t>(brush::kQuadrantMs);
             }
             const int32_t span = (within * 90) / static_cast<int32_t>(brush::kQuadrantMs);
-            setRingColor(mRingFill[k], Col::YELLOW_DARK);
+            // Paused keeps the ring gold: the ring is the only element that says
+            // "stopped" without a second line of text saying it.
+            setRingColor(mRingFill[k], paused ? Col::YELLOW : Col::WHITE);
             setSpan(mRingFill[k], start, start + span);
         }
         else
@@ -557,18 +618,18 @@ void MainScreen::drawTimer()
     {
         const bool early = (s.flags & brush::Message::FLAG_ENDED_EARLY) != 0u;
         setText(mQuadrantName, early ? "Ended early" : "Full session");
-        setTextColor(mQuadrantName, early ? Col::YELLOW_DARK : Col::TEAL);
+        setTextColor(mQuadrantName, early ? Col::YELLOW : kInk);
     }
     else if (running || paused)
     {
         const uint8_t q = (s.quadrant < 4u) ? s.quadrant : 3u;
         setText(mQuadrantName, kQuadrantName[q]);
-        setTextColor(mQuadrantName, running ? Col::TEAL : Col::GRAY);
+        setTextColor(mQuadrantName, running ? kMist : Col::YELLOW);
     }
     else
     {
         setText(mQuadrantName, "Brush");
-        setTextColor(mQuadrantName, Col::GRAY);
+        setTextColor(mQuadrantName, kMist);
     }
 
     // --- Centre: the remaining time, or the time the session produced ------
@@ -585,6 +646,7 @@ void MainScreen::drawTimer()
         formatClock(clock, sizeof clock, remaining);
     }
     setText(mCountdown, clock);
+    setText(mDigitsShadow, clock);
     // Paused: grey, so "frozen" is visible without a second line saying so.
     setTextColor(mCountdown, paused ? Col::GRAY : Col::WHITE);
 
@@ -658,8 +720,8 @@ void MainScreen::drawToday()
     // on every snapshot, and an empty half-day is GRAY_DARK, which is a fact in
     // exactly the way a lit one is. The empty state is the state line at the
     // bottom - "Not yet today" - never a replacement for these rows.
-    setBgColor(mMorningTick, morning ? Col::TEAL : Col::GRAY_DARK);
-    setBgColor(mEveningTick, evening ? Col::TEAL : Col::GRAY_DARK);
+    setBgColor(mMorningTick, morning ? kInk : Col::GRAY_DARK);
+    setBgColor(mEveningTick, evening ? kInk : Col::GRAY_DARK);
 
     char buf[32];
     std::snprintf(buf, sizeof buf, "Streak %u", static_cast<unsigned>(s.streak));
@@ -727,8 +789,8 @@ void MainScreen::drawWeek()
 
         const bool morning = ((s.weekMask >> (2u * i)) & 0x1u) != 0u;
         const bool evening = ((s.weekMask >> (2u * i + 1u)) & 0x1u) != 0u;
-        setBgColor(mWeekTick[2u * i], morning ? Col::TEAL : Col::GRAY_DARK);
-        setBgColor(mWeekTick[2u * i + 1u], evening ? Col::TEAL : Col::GRAY_DARK);
+        setBgColor(mWeekTick[2u * i], morning ? kInk : Col::GRAY_DARK);
+        setBgColor(mWeekTick[2u * i + 1u], evening ? kInk : Col::GRAY_DARK);
     }
 
     char line[48];
