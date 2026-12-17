@@ -1,0 +1,25 @@
+{
+  "fonts": [
+    {
+      "name": "brush_time_72",
+      "file": "fonts_src/Poppins-Medium.ttf",
+      "size": 72,
+      "range": "0x30-0x3A",
+      "bpp": 2
+    },
+    {
+      "name": "brush_18",
+      "file": "fonts_src/Poppins-Medium.ttf",
+      "size": 18,
+      "range": "0x20-0x7E",
+      "bpp": 2
+    },
+    {
+      "name": "brush_14",
+      "file": "fonts_src/Poppins-Medium.ttf",
+      "size": 14,
+      "range": "0x20-0x7E",
+      "bpp": 2
+    }
+  ]
+}
