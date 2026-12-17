@@ -38,11 +38,13 @@ private:
     static void keyEventCb(lv_event_t* e);
     void onKey(uint8_t code);
 
+    void buildPager();
     void buildTimer();
     void buildToday();
     void buildWeek();
     void buildExport();
 
+    void drawPager();
     void drawTimer();
     void drawToday();
     void drawWeek();
@@ -60,6 +62,12 @@ private:
 
     Model&    mModel;
     lv_obj_t* mRoot;
+
+    // --- The pager ----------------------------------------------------------
+    lv_obj_t* mPager[4];    ///< one dot per face; the one in view is white
+    lv_obj_t* mChevronUp;   ///< L1, toward the first face
+    lv_obj_t* mChevronDown; ///< L2, toward the next
+    lv_obj_t* mIdleHint;    ///< "L2 menu" on an idle Timer face, and nowhere else
 
     // --- Timer face ---------------------------------------------------------
     lv_obj_t* mRingTrack[4];   ///< the dim quadrant track
