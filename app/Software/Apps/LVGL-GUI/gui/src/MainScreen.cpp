@@ -62,6 +62,11 @@ constexpr int32_t kCy = 120;
 constexpr int32_t kRingRadius = 100;
 constexpr int32_t kRingWidth  = 6;
 
+/// The action arc's own centre line: just outside the ring, so the amber never
+/// covers a degree of progress. Inner edge 103.5, outer 106.5, glass at 108.
+constexpr int32_t kActionRadius = 105;
+constexpr int32_t kActionWidth  = 3;
+
 /// The arc each 30 s zone owns, in degrees (0 = 12 o'clock, clockwise).
 /// Upper left, upper right, lower left, lower right - the brief's q0..q3, whose
 /// order is not the ring's clockwise order past q1.
@@ -431,17 +436,17 @@ void MainScreen::buildTimer()
     mDoneStreak = Draw::label(mRoot, &brush_14, "", 20, kStateLineY, 200,
                               LV_TEXT_ALIGN_CENTER, kMist);
 
-    // The amber arc sits over SELECT, on the ring, and carries the verb of the
-    // moment. Amber is the action colour and only the action: the arc reads as
-    // "this button", which is what a centred pill never managed.
-    mActionArc = Draw::arc(mRoot, kCx, kCy, kRingRadius, kRingWidth, 0, 44, kAmber, true);
+    // The amber arc sits just outside the ring over SELECT and carries the verb
+    // of the moment. It used to sit on the ring, where 44 deg of amber hid the
+    // current zone's growth. Amber is the action colour and only the action.
+    mActionArc = Draw::arc(mRoot, kCx, kCy, kActionRadius, kActionWidth, 0, 44, kAmber, true);
     mActionWord = Draw::label(mRoot, &brush_14, "START", kActionX, kActionY,
                               kActionW, LV_TEXT_ALIGN_RIGHT, kAmber);
 
     // The zone change banner: the name inverted, black on cyan, for 1.5 s. It is
     // built here and hidden; drawTimer shows it when the zone has just moved.
-    mZoneBanner     = Draw::box(mRoot, 46, 42, 148, 26, kInk, 6);
-    mZoneBannerText = Draw::label(mRoot, &brush_18, "", 46, 42, 148,
+    mZoneBanner     = Draw::box(mRoot, 64, 42, 112, 26, kInk, 6);
+    mZoneBannerText = Draw::label(mRoot, &brush_18, "", 64, 42, 112,
                                   LV_TEXT_ALIGN_CENTER, Col::BLACK);
 
     mDoneCheck = checkMark(mRoot, 52, kStateLineY - 2, kDone);
@@ -767,15 +772,12 @@ void MainScreen::drawTimer()
     }
 
     // --- Done: the green check, beside the streak ------------------------
-    Draw::setHidden(mDoneCheck, !done);
-    if (done)
-    {
-        setTextColor(mDoneStreak, kDone);
-    }
-    else
-    {
-        setTextColor(mDoneStreak, kMist);
-    }
+    // Only a full two minutes earns the marks. A session ended early keeps the
+    // words ("Ended early", the elapsed time, the streak in mist) but no check
+    // and no green: a 0:00 cancel must not look like success.
+    const bool full = done && ((s.flags & brush::Message::FLAG_ENDED_EARLY) == 0u);
+    Draw::setHidden(mDoneCheck, !full);
+    setTextColor(mDoneStreak, full ? kDone : kMist);
 
     setText(mDoneStreak, stateLine);
     Draw::setHidden(mDoneStreak, stateLine[0] == '\0');
