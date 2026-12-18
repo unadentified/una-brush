@@ -67,6 +67,18 @@ constexpr int32_t kRingWidth  = 6;
 constexpr int32_t kActionRadius = 105;
 constexpr int32_t kActionWidth  = 3;
 
+/// Where the case moulds its right-hand words, measured off the simulator's own
+/// housing skin (`Utilities/Simulator/Skins/landscape_black.png`, 379x520, screen
+/// centre at 189.5, 266.5, bright pixels binned in three degrees): `SELECT`'s ink
+/// runs 48..69 degrees clockwise of twelve and `BACK`'s 108..129. The amber arc
+/// used to span 0..44, which is empty glass between twelve and one o'clock and
+/// stops four degrees short of the word it is meant to mark. It is now centred on
+/// `SELECT`'s mid-bearing, so the colour points at the button it belongs to.
+constexpr int32_t kSelectBearing = 59;    ///< 0 = twelve o'clock, clockwise
+constexpr int32_t kActionSweep   = 44;    ///< the arc's angular width, unchanged
+constexpr int32_t kActionStart   = kSelectBearing - kActionSweep / 2;    ///< 37
+constexpr int32_t kActionEnd     = kSelectBearing + kActionSweep / 2;    ///< 81
+
 /// The arc each 30 s zone owns, in degrees (0 = 12 o'clock, clockwise).
 /// Upper left, upper right, lower left, lower right - the brief's q0..q3, whose
 /// order is not the ring's clockwise order past q1.
@@ -121,21 +133,6 @@ constexpr int32_t kCountW = 200;
 /// The state line under the digits (brush_14, h 19): box y 150..169, band y 49.
 ///   <= 2*sqrt(96^2-49^2) = 165 wide; "12-day streak" = 86, "PAUSED" = 48.
 constexpr int32_t kStateLineY = 150;
-
-/// The button hints. They are BESIDE the physical buttons rather than in the
-/// middle of the dial: the action is on SELECT and the way out is BACK, and a
-/// centred pill told the wearer neither. Bands are computed at each box's bottom
-/// row - SELECT's box ends at y 57 (band 63, half-width 72 -> x 48..192), BACK's
-/// ends at y 197 (band 77, half-width 57 -> x 63..177) - and both sit inside.
-/// The action verb sits inboard of the amber arc, under the zone name: at its
-/// lowest ink row (87) the glass gives 68 px of half-width, so ending at x 180
-/// leaves 10 px of clearance from the ring's inner edge at 97.
-constexpr int32_t kActionX = 110;
-constexpr int32_t kActionW = 70;    ///< x 110..180
-constexpr int32_t kActionY = 68;
-constexpr int32_t kHintBackX   = 120;
-constexpr int32_t kHintBackW   = 57;    ///< x 120..177
-constexpr int32_t kHintBackY   = 178;
 
 // --- Today face bands ------------------------------------------------------
 /// Measured from the simulator's own render (check-circles.py's ink rows).
@@ -436,12 +433,13 @@ void MainScreen::buildTimer()
     mDoneStreak = Draw::label(mRoot, &brush_14, "", 20, kStateLineY, 200,
                               LV_TEXT_ALIGN_CENTER, kMist);
 
-    // The amber arc sits just outside the ring over SELECT and carries the verb
-    // of the moment. It used to sit on the ring, where 44 deg of amber hid the
-    // current zone's growth. Amber is the action colour and only the action.
-    mActionArc = Draw::arc(mRoot, kCx, kCy, kActionRadius, kActionWidth, 0, 44, kAmber, true);
-    mActionWord = Draw::label(mRoot, &brush_14, "START", kActionX, kActionY,
-                              kActionW, LV_TEXT_ALIGN_RIGHT, kAmber);
+    // The amber arc sits just outside the ring, centred on the SELECT bearing,
+    // and marks the button rather than naming it. It used to sit on the ring,
+    // where 44 deg of amber hid the current zone's growth, and then spanned
+    // 0..44 deg, which is glass above one o'clock and not the button at all.
+    // Amber is the action colour and only the action.
+    mActionArc = Draw::arc(mRoot, kCx, kCy, kActionRadius, kActionWidth,
+                           kActionStart, kActionEnd, kAmber, true);
 
     // The zone change banner: the name inverted, black on cyan, for 1.5 s. It is
     // built here and hidden; drawTimer shows it when the zone has just moved.
@@ -450,8 +448,6 @@ void MainScreen::buildTimer()
                                   LV_TEXT_ALIGN_CENTER, Col::BLACK);
 
     mDoneCheck = checkMark(mRoot, 52, kStateLineY - 2, kDone);
-    mHintBack   = Draw::label(mRoot, &brush_14, "BACK", kHintBackX, kHintBackY,
-                              kHintBackW, LV_TEXT_ALIGN_RIGHT, kMist);
 
     buildTutorial();
 }
@@ -593,10 +589,8 @@ void MainScreen::showTimer(bool show)
     Draw::setHidden(mDoneStreak, hide);
     Draw::setHidden(mDoneCheck, hide);
     Draw::setHidden(mActionArc, hide);
-    Draw::setHidden(mActionWord, hide);
     Draw::setHidden(mZoneBanner, hide);
     Draw::setHidden(mZoneBannerText, hide);
-    Draw::setHidden(mHintBack, hide);
 }
 
 void MainScreen::showToday(bool show)
@@ -809,10 +803,6 @@ void MainScreen::drawTimer()
     setText(mCountdown, clock);
     setTextColor(mCountdown, Col::WHITE);
 
-    // --- The action arc: what SELECT does right now -----------------------
-    const char* verb = done ? "CLEAR" : running ? "PAUSE" : paused ? "RESUME" : "START";
-    setText(mActionWord, verb);
-
     // --- The zone banner, inverted, for 1.5 s after a zone change ---------
     const uint32_t now = mModel.nowMs();
     if (running && s.quadrant != mLastZone && s.quadrant < 4u)
@@ -831,12 +821,10 @@ void MainScreen::drawTimer()
         // where it always sits - so the change is unmissable with the watch at
         // arm's length and both hands in the sink.
         Draw::setHidden(mQuadrantName, true);
-        Draw::setHidden(mActionWord, true);
     }
     else
     {
         Draw::setHidden(mQuadrantName, false);
-        Draw::setHidden(mActionWord, false);
     }
 
     // --- Done: the green check, beside the streak ------------------------
