@@ -19,7 +19,9 @@ permissions:
 
 jobs:
   build:
-    uses: unadentified/una-app-workflows/.github/workflows/app.yml@main
+    # Pinned by commit: the shared workflow is the build gate for every release, so a
+    # branch name here would let a change in another repository alter what this one ships.
+    uses: unadentified/una-app-workflows/.github/workflows/app.yml@781351a028817c01a1eb8a9a2b509b86bacca55d
     with:
       sdk_ref: 15b0306e50d19e1fd97de60fb482c53af685c1cd
       # Runs on a plain runner with $UNA_SDK set; cmake and g++ are not installed there,
