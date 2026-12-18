@@ -1,0 +1,12 @@
+# Keep the pinned actions current. Dependabot opens one pull request per action; the
+# suites run on that pull request before anything lands.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "ci"
