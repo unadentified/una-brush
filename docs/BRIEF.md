@@ -3,6 +3,12 @@
 Written after the research pass, before any code. It states what the app is, what the
 evidence supports, what the device forbids, and how the result will be judged.
 
+> **Status: the design record.** This is the brief the app was built against, kept because the
+> reasoning is still the reason for the shape of it. Where it and the code disagree, the code
+> wins and [`../README.md`](../README.md) and [`../app/ARCHITECTURE.md`](../app/ARCHITECTURE.md)
+> are the description; the fourth face, the export and the get-ready count all moved after this
+> was written.
+
 ## Goal
 
 A brushing timer that lives on the wrist: two minutes, four quadrants, a buzz when it is

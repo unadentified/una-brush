@@ -1,14 +1,17 @@
 # Independent verification — Brush v1
 
-Verifier: a worker that implemented none of this. Read, ran, measured; changed no
-product code. The only commit this card makes is this file.
+This is the record of one verification pass over the v1 build: the tree, the host suites, the
+simulator, CI, the honesty of the copy, and the first session on a wrist. It changed no product
+code; its only commit is this file.
 
-Order of work below follows the card: tree, host suites, simulator, CI, honesty,
-break-it. Evidence is quoted from real runs, not from the implementers' handoffs.
+Counts here are the ones that pass measured, not today's. The suites have grown since, so take
+the current numbers from `bash tools/test-all.sh` and `bash tools/sim-test.sh`, and take the
+description of the app from [`../README.md`](../README.md). Evidence below is quoted from real
+runs, not from anyone's summary of them.
 
 ## What I ran, and where
 
-The checkout at `/home/hermes/projects/una-brush` carries root-owned ignored build
+The checkout carries root-owned, ignored build
 output (`app/Tests/Host/build/CMakeFiles/faces_test.dir`, `app/Software/simulator/build`,
 `.sim-out/`, `app/Output/`), left by earlier worker runs as another uid. That state makes
 the documented commands fail for this account, and it is not something a verifier should
@@ -51,7 +54,7 @@ But see Finding B1: `main` is still `14fca13` ("docs: the brief before any code"
 
 ## 2. Host suites
 
-`UNA_SDK=/home/hermes/una-sdk bash tools/test-all.sh` → exit 0:
+`UNA_SDK=$PWD/una-sdk bash tools/test-all.sh` → exit 0:
 
 ```
 -- csv_test      Results: 50 passed, 0 failed, 50 total

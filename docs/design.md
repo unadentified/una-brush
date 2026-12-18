@@ -1,5 +1,10 @@
 # The look: Deep Current
 
+> **Status: the design direction.** The palette, the recessed dial and the ring's job are what
+> the app ships. The state table further down is the screen as it was specified, before the build;
+> where it and the code differ, [`../README.md`](../README.md) describes the faces as built (the
+> hints name `SELECT` and `BACK`, the paused ring does not turn gold, and the fourth face is Menu).
+
 The app had no direction, only a palette: white type on black, one teal accent, a static ring.
 Three directions were drawn against the device's real limits (`design-brief-2.md`); the one
 below won because it gives the ring a job, and the ring is the largest geometric element on a

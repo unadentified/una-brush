@@ -1,161 +1,196 @@
-# Brush — architecture
+# How this app is put together
 
-## Processes
+Two processes and a fixed set of messages between them. The service owns the timer, the
+session list and the export; the GUI owns the four faces; neither can reach into the other.
+This note is the map. The behaviour the wearer sees is in [`../README.md`](../README.md)
+and the screen it has to fit on is in [`../DEVICE.md`](../DEVICE.md).
 
-Two, like every app here, both started by the kernel:
+## The two processes
 
-- **`Service`** — owns the running timer and the session record. It drives the
-  state machine from an SDK timer, decides when a session is over, and writes
-  the one JSON line that records it.
-- **`BrushLVGL` (GUI)** — draws and nothing else. It holds no durable state; it
-  asks the service for a snapshot and renders it.
-
+```text
+Service  (Libs/Sources)          the timer, the session list, the CSV export
+      ▲                    │
+      │  Messages.hpp      │  fixed-size structs, ids 0x01..0x04 and 0x10
+      ▼                    ▲
+BrushLVGL  (Apps/LVGL-GUI)       the four faces, one screen object, four buttons
 ```
-kernel ─┬─ Service      (timer state machine, session file) ── sessions.jsonl
-        └─ BrushLVGL    (LVGL 9) ── four faces ── the SDK's Draw helpers
+
+The split is the SDK's, not ours: an app ships a service process and one or more GUI
+processes, and they exchange `SDK::MessageBase` structs through the SDK's message core.
+Every field is a fixed-width integer or a fixed array, because the transport copies bytes,
+not objects: no pointers, no `std::string`, no `std::vector` in a message. The structs are
+packed to 4 bytes and each one is asserted at 216 bytes or less, the size the kernel's
+message pool allows.
+
+Message ids live in `Libs/Header/Messages.hpp`:
+
+| Id | Name | Direction | Meaning |
+|---|---|---|---|
+| `0x00000001` | `REQUEST_STATE` | GUI to service | send the current snapshot |
+| `0x00000002` | `TAP` | GUI to service | start, pause, resume, or clear a finished session |
+| `0x00000003` | `LONG_PRESS` | GUI to service | end the session early |
+| `0x00000004` | `EXPORT_CSV` | GUI to service | write `sessions.csv` and report back |
+| `0x00000010` | `STATE` | service to GUI | the snapshot every face draws |
+
+The ids are unique and append-only. Two messages that share an id make one press do two
+things depending on which handler reads it first.
+
+**The GUI has no clock.** `State` carries every figure a face prints: elapsed and remaining
+milliseconds, the quadrant, the streak, the week mask, the last session's local hour and
+minute, the export result, the weekday of today, and the get-ready count still to run. The
+screen never asks the time and never subtracts, so a slow or corrected watch clock cannot
+make two figures on the same face disagree.
+
+## The layers
+
+`Libs/` is the portable core: no LVGL, no SDK GUI, no screen. It builds and runs on the
+host, which is what makes the engine testable: 751 assertions without a watch.
+
+| File | What it owns |
+|---|---|
+| `BrushTimer.hpp` / `.cpp` | the 120-second state machine, the four 30-second quadrants, pause and early end |
+| `Session.hpp` / `.cpp` | one session record, the JSONL format, the 400-record rolling store |
+| `Streak.hpp` / `.cpp` | local civil days from an injected offset, the dense 14-day grid, the streak |
+| `Faces.hpp` / `.cpp` | the Today and Week figures, built in one pass over the session list |
+| `Csv.hpp` / `.cpp` | the CSV header, row order and quoting, and the streaming writer |
+| `Messages.hpp` | the message ids and the `State` struct |
+| `Service.hpp` / `.cpp` | the loop: message in, work, snapshot out; storage, clock and haptics |
+| `SessionFileDevice.hpp` / `.cpp` | the store's seam over `SDK::Interface::IFileSystem` |
+| `CsvFileDevice.hpp` / `.cpp` | the export's sink over the same file system |
+
+`Apps/LVGL-GUI/gui/` is the shell. `MainScreen` holds every widget for all four faces and
+shows the one the model names; nothing is created or destroyed on a face change.
+`Model` holds the last snapshot, the face in view and the button map. The generated font
+faces live in `assets/fonts/`. `GuiApp.cpp` is the LVGL entry point and constructs both
+objects in static storage.
+
+`Apps/BrushLVGL-CMake/` is the arm build: the service links `Libs` and the SDK; the GUI
+links its own sources and the SDK but no `Libs` objects. That is why the four quadrant names
+are duplicated in `MainScreen.cpp`: calling `brush::BrushTimer::quadrantName()` from the GUI
+would fail the arm link while passing in the simulator, which links `Libs` into the same
+binary. `BrushTimer.hpp` stays the source of truth for the wording.
+
+## The two minutes
+
+`BrushTimer` takes `nowMs` on every call and never reads a time source, so the host tests
+inject every instant and no test sleeps.
+
+| State | Value | Entered by | Left by |
+|---|---|---|---|
+| `Idle` | 0 | `reset()`, or the first snapshot | `start()` goes to `Prep` |
+| `Running` | 1 | `tick()` once the get-ready count has elapsed | `pause()` or the end of the two minutes |
+| `Paused` | 2 | `pause()` from `Running` or `Prep` | `resume()` goes to `Running` |
+| `Done` | 3 | 120 seconds of brushing, or `endEarly()` | `reset()` from the next press |
+| `Prep` | 4 | `start()` | `tick()` goes to `Running` |
+
+`Prep` is 4 rather than a value inserted after `Idle` so `Running`, `Paused` and `Done` keep
+the numbers the message contract and the simulator scripts already use. The constants are
+30,000 ms a quadrant, 120,000 ms a session and 3,000 ms of get-ready count.
+
+Pausing during the count goes straight to `Paused` and abandons the rest of the count: the
+wearer has already stopped, and replaying three seconds on resume would be a wait they did
+not ask for. `endEarly()` from `Idle` or `Done` is a no-op. `remainingMs()` is 0 whenever the
+state is `Done`; after an early end the truth is in `elapsedMs()`. `quadrantIndex()` is
+computed from elapsed time alone, and `quadrantsDone()` is `min(4, elapsed / 30000)`.
+
+The service drives the machine from a monotonic millisecond clock and ticks it every
+250 ms. It pushes a snapshot while the timer is `Running` or `Paused`, and once on every
+other transition, so an idle or finished face stays quiet. It also owns the outputs:
+
+- one short vibration when the quadrant index changes, never twice for the same quadrant;
+- a three-note end beep and a longer `ALERT_750MS_100` vibration, once per session;
+- the backlight held at 60 per cent while a session runs, handed back to the kernel's
+  five-second idle timeout when it pauses or ends.
+
+A session ended during the get-ready count has 0 ms elapsed and is not written: with
+nothing brushed the row would still tick today's half-day and extend the streak.
+
+## The record and the export
+
+A finished session is one JSON object per line in `sessions.jsonl`, oldest first:
+
+```json
+{"startedAt":1781555400,"elapsedSec":120,"quadrantsDone":4,"endedEarly":false}
 ```
 
-## Why the split matters here
+`SessionStore::append` reads the file, parses the lines it can, appends the new record,
+keeps the newest 400 and rewrites the file. A line cut short by a power loss is skipped on
+the next read and the surviving lines still count. A read that fails is not treated as an
+empty file: the append refuses rather than drop the history.
 
-Everything the wearer came for is a function of elapsed time, and everything the
-app keeps is a function of one integer per session. That arithmetic lives in
-`Software/Libs`, **deliberately SDK-free**, so it is unit-tested on the host in
-milliseconds instead of being eyeballed on a simulator. The GUI's only job is to
-render the service's snapshot: if a quadrant boundary or a streak count is
-wrong, a host test says so before a watch ever draws it.
-
-The seam is enforced by the headers themselves: `BrushTimer.hpp`, `Session.hpp`,
-`Streak.hpp` and `Csv.hpp` include only the C++ standard library. Only
-`SessionFileDevice` (the storage adapter) and `Service` (the process) include
-`SDK/...`. `app/Tests/Host` compiles the engine sources on their own, with no
-SDK and no toolchain, which is what keeps that true.
-
-## State
-
-| Fact | Where | Why |
-|---|---|---|
-| The running timer (state, elapsed ms, quadrant) | service, in memory | a session that is interrupted is not a session; nothing to persist mid-brush |
-| Session start time | service, in memory until the session ends | the clock's origin for the record |
-| One record per finished session | `sessions.jsonl`, service | the only thing that survives a reboot |
-| Everything on screen | nowhere | derived from the service's snapshot on every draw |
-
-`sessions.jsonl` is one JSON object per line, oldest first, capped at 400 lines
-(`kSessionWindow`). Appending reads the file, adds the line and, when the file
-would exceed 400, rewrites it keeping the newest 400. The store never reorders:
-"newest" is file order, so a line cut short by a power loss is simply skipped on
-the next read and the surviving lines still count.
-
-## Layout
-
-```
-app/Software/Libs/Header/{BrushTimer,Session,Streak,Csv,Faces,Messages,Service}.hpp
-app/Software/Libs/Header/SessionFileDevice.hpp      the SDK-side storage adapter
-app/Software/Libs/Header/CsvFileDevice.hpp          the SDK-side CSV sink
-app/Software/Libs/Sources/*.cpp                     the same, implemented
-app/Software/Apps/LVGL-GUI/                         the GUI process: the four faces
-app/Software/Apps/LVGL-GUI/assets/                  the generated font faces (committed .c)
-app/Software/Apps/BrushLVGL-CMake/                  the .uapp build
-app/Software/simulator/                             the same processes on the SDK's mock kernel
-app/Tests/Host/                                     the SDK-free host suites
-app/Tests/Sim/                                      the simulator scripts and their fixture
-docs/screens/                                       the four faces, as the simulator drew them
-tools/                                              test-all.sh, build-all.sh, sim-test.sh
-```
+The Menu face's export is separate from the store. `writeCsv` streams the header and one
+row per session, newest first, to `CsvFileDevice`, which writes
+`../SharedData/sessions.csv`. The header is
+`date,started_at,seconds,quadrants,ended_early`; the date is the local day, the start is
+UTC epoch seconds, and the early flag is `1` or `0`. `SharedData` is the one writable path
+outside the app's root and it is visible over USB, which is what the face's `-> USB`
+promises. A failed export is discarded rather than left half written, and the result is
+latched in `State` until the next export.
 
 ## The faces
 
-The GUI holds four of them and draws one at a time: `Timer` (quadrant name,
-`M:SS` countdown, a four-quadrant ring at radius 100, one state legend),
-`Today` (morning and evening ticks, streak, last session), `Week` (14 days, two
-ticks each, weekday initials only) and `Export` (one line of CSV state). L1/L2
-walk them; the timer keeps running while another face is on the glass, because
-it lives in the service.
+The GUI has four: `Timer`, `Today`, `Week` and `Menu`, in that order, with `Count` as the
+wrap modulus. `L1` and `L2` walk them and the session keeps running while another face is on
+the glass, because the timer lives in the service.
 
-Every text block is placed by the circle's own arithmetic: at a band `y` from
-the centre its width must be at most `2*sqrt(108^2 - y^2)`, and no glyph may
-reach the ring, so `2*sqrt(96^2 - y^2)` binds first. `MainScreen.cpp` states the
-band, both bounds and the measured width of the widest string beside each block;
-`app/Tests/Sim/check-circles.py` re-measures the rendered PNGs and reports every
-band's ink against the same two bounds.
+- **Timer** draws the quadrant name, the `M:SS` countdown in the 72 px face, a ring of four
+  90-degree segments at radius 100, the amber action arc at radius 105 over `SELECT`, the
+  `BACK` hint, and the zone banner for 1.5 s after a change.
+- **Today** draws Morning and Evening with a check or a hollow ring, the streak, and one
+  state line: `Last brush HH:MM`, `Yesterday HH:MM` or `No brushes yet`.
+- **Week** draws the last seven days, today last, two marks a day. A filled dot is brushed,
+  a ring missed, a dash still to come.
+- **Menu** draws the export row, its destination or the last export's row count, and the
+  `SELECT exports` hint. Entering the face writes nothing; `SELECT` is the action.
 
-Only Montserrat 14 is compiled into LVGL, so the app generates its own faces
-(72 px digits for the countdown, 18 px and 14 px text) with the SDK's asset
-generator - `assets/assets.json` is the input, the `.c` files it emits are
-committed, and `lvgl-gui.cmake` globs them into the GUI target.
+Every text block is placed by the circle's arithmetic. At a band `y` from the centre its
+width must be at most `2*sqrt(108^2 - y^2)`, and no glyph may reach the ring, so
+`2*sqrt(96^2 - y^2)` binds first. `MainScreen.cpp` states the band, both bounds and the
+measured width of the widest string beside each block; `app/Tests/Sim/check-circles.py`
+re-measures the rendered PNGs against the same two bounds.
 
-## The simulator
+Status is never colour alone: a check, a ring and a dash are three shapes, so the faces
+survive a 64-colour panel, a sleeve and a colour-blind wearer. The pager is hidden while a
+session is in `Prep`, `Running` or `Paused`.
 
-`app/Software/simulator` builds the real service and GUI against the SDK's mock
-kernel and SDL2; `tools/sim-test.sh` builds it, runs every `app/Tests/Sim/*.txt`
-against a fresh mock file system, and fails on a missing expected log line, a
-missing screenshot or a non-zero exit - CI runs it and believes the exit code.
-The clock is pinned through `app/Tests/Sim/time_pin.c` (an `LD_PRELOAD` of
-`time(2)`): `MonotonicTime` takes its UTC origin from `time()` and its elapsed
-count from the kernel's steady clock, so a run sees a fixed date and real
-durations, and a suite that runs at 23:58 does not fail at midnight.
+## Tests
 
-## Placeholders, and what remains
+| Layer | Command | What it proves |
+|---|---|---|
+| Portable core | `bash tools/test-all.sh` | timer, sessions, days, CSV and faces: 751 assertions |
+| Simulator | `bash tools/sim-test.sh` | six scripted sessions, 66 assertions, screenshots refreshed |
+| Geometry | `python3 app/Tests/Sim/check-circles.py docs/screens/*.png` | every text band inside radius 96, no ink beyond 108 |
+| Watch package | `UNA_SDK=... bash tools/build-all.sh` | the arm service and GUI link, and a `.uapp` is produced |
 
-- **`app/Resources/icon_60x60.png` and `icon_30x30.png`** are still flat
-  placeholders: a dark disc with one light band, no text, no product claim. The
-  packer requires both to exist. They are the one thing the faces card did not
-  replace; `docs/screens/` holds what the app actually draws.
-- **`app-manifest.json` has no `previews` key.** The store schema has no such
-  property (`Docs/app-config-json.md`), and an unknown key is an additional
-  property that fails validation, so the screenshots live in `docs/screens/`
-  rather than in the manifest.
+The host suite is five executables, one per area, each linking only the sources it needs.
+The simulator builds the real service and GUI against the SDK's mock kernel and checks the
+run's exit code, at least one non-empty PNG, and every `# expect:` line in `sim.log`. CI
+runs the host suite, the arm build and the simulator from
+[`../.github/workflows/release.yml`](../.github/workflows/release.yml).
 
-## Decisions the faces card had to settle
+## Adding a face
 
-- **The legend names one action, not three.** `R1 pause / R1 resume / hold R2
-  end` on one line needs ~230 px; the foot of the glass offers ~150 px at the
-  band that clears the ring. The face shows the one press that applies now
-  (`R1 start`, `R1 pause`, `R1 resume`, then the summary's own hint).
-- **The Export face folds the row count into its one line** (`CSV written - 4
-  rows`): the card asks for one line of state, and the count is the useful half
-  of "what was written".
-- **The quadrant names are duplicated in the GUI.** The arm GUI target links the
-  SDK and the GUI's own sources but no Libs objects, so calling
-  `brush::BrushTimer::quadrantName()` from a screen would fail the arm link while
-  passing on the host, where the simulator links Libs into the same binary.
-  `BrushTimer.hpp` stays the source of truth for the wording.
-- **The Today face always draws both ticks and the streak**; the empty state is
-  the state line (`Not yet today`), not a replacement for the face, because an
-  unlit tick and a streak of 0 are facts.
-- **`weekdayToday` was added to the snapshot** (0 = Monday): the GUI has no
-  clock, and the Week face's initials are a calendar fact the service owns.
-- **The streak keeps its literal meaning** (`computeStreak`: a day with no
-  session yet makes the streak 0). The friendlier convention - a streak survives
-  until a whole day is missed - is NOT implemented; it would change the Today
-  face's copy and is a product decision, not a bug fix.
+1. Add the value to `Model::Face` before `Count`, so the wrap arithmetic includes it.
+2. Add its widgets to `MainScreen`, build them once in the constructor and hide or show
+   them in a `show<Face>` method.
+3. Draw it in `redraw()` from the model's snapshot. If it needs a figure the snapshot does
+   not carry, add a field to `State` and fill it in `Service::pushState`.
+4. Give the face a `# expect:` line in a simulator script, and take its screenshot with
+   `screenshot <name>` so `tools/sim-test.sh` refreshes `docs/screens/<name>.png`.
 
-## Decisions this card had to settle
+A face that writes a file or reads storage does not belong in the GUI: the service owns
+both, and the GUI's only input is the snapshot.
 
-The implementer brief pins the engine's API and semantics. Where it left a
-detail open, this is what was chosen and why:
+## What is deliberately not here
 
-- **`endEarly()` from `Idle` or `Done` is a no-op.** "End early" is an action on
-  a live session; making an idle timer `Done` would manufacture a zero-second
-  record, and re-ending a finished session must not flip its flag.
-- **`remainingMs()` is 0 whenever the state is `Done`**, as the brief's comment
-  says literally. After an early end the truth is in `elapsedMs()` (105 s), not
-  in a remaining count.
-- **`quadrantIndex()` is computed from elapsed time alone** (`>= 30 s` → 1,
-  `>= 60 s` → 2, `>= 90 s` → 3, else 0). A full session is `Done` at 120 s and
-  therefore reports 3, which is what "and when Done" pins; an early end reports
-  the quadrant actually reached rather than jumping to the last one.
-- **`computeStreak()` gains a trailing optional `offsetMinutes` parameter**
-  (`computeStreak(r, n, todayDay, days = 14, offsetMinutes = 0)`). The brief's
-  signature has no way to turn a record's UTC `startedAt` into a local day, and
-  the brief's own preamble says local dates come from an injected offset. The
-  trailing position keeps every call form the brief specifies compiling and
-  meaning the same thing.
-- **`elapsedSec` is not range-checked when parsing**; only `quadrantsDone`
-  outside 0..4 makes a line invalid, because that is the one rule the brief
-  states. A line that does not parse is skipped, never fatal.
-- **`formatCsv` sorts at most `kSessionWindow` records**, since the store never
-  holds more; the writer's window is the product's window.
-- **`SessionFileDevice` creates the directory part of `kSessionsPath` when there
-  is one.** The pinned path `sessions.jsonl` has no directory, so on the device
-  this is a no-op today; it is there so a later move into a subdirectory cannot
-  silently fail to write.
+No network code, no brush sensing, no alarm or wake-up scheduling, no touch, no settings
+for anything the user cannot change, and no dynamic allocation on the face path. It times
+the brush; it does not measure it. Each of those was considered and left out, not
+forgotten.
+
+## See also
+
+- [README.md](../README.md): what the app is, its screens and how it is built
+- [DEVICE.md](../DEVICE.md): the screen and input the UI is designed against
+- [CONTRIBUTING.md](../CONTRIBUTING.md): build, test and review rules
+- [docs/design.md](../docs/design.md): the palette and the states the ring carries
