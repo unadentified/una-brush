@@ -10,7 +10,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/build")
 set(APP_NAME "BrushLVGL")
 set(APP_TYPE "Utility")
 set(DEV_ID "UNA")
-set(APP_ID "3AC5C409E55DB248")
+set(APP_ID "30D5235602AC2DAF")
 set(RESOURCES_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../../../Resources")
 # Where the merged .uapp and the two map files land, kept out of the source tree.
 set(OUTPUT_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../../../Output")

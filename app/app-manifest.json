@@ -11,7 +11,7 @@
   "requiredHardware": [],
   "description": "A two-minute toothbrushing timer: four 30-second quadrants, a buzz when it is time to move on, and a record of each session. It times your brushing; it does not sense the brush, so it makes no claim to detect technique or coverage.",
   "stravaExport": false,
-  "id": "3AC5C409E55DB248",
+  "id": "30D5235602AC2DAF",
   "supportsLaps": false,
   "supportsDistance": false,
   "supportsTrack": false,
