@@ -25,7 +25,7 @@ through `npx` and writes `../fonts/*.c`, which are committed so a build needs
 no Node.js:
 
     python3 $UNA_SDK/Utilities/Scripts/lvgl_assets/lvgl_assets.py \
-        app/Software/Apps/LVGL-GUI/assets/assets.json
+        app/Software/Apps/Brush/assets/assets.json
 
 | face            | size | range     | used for                                |
 |-----------------|------|-----------|-----------------------------------------|

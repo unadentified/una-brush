@@ -12,7 +12,7 @@ Service  (Libs/Sources)          the timer, the session list, the CSV export
       ▲                    │
       │  Messages.hpp      │  fixed-size structs, ids 0x01..0x04 and 0x10
       ▼                    ▲
-BrushLVGL  (Apps/LVGL-GUI)       the four faces, one screen object, four buttons
+Brush     (Apps/Brush)            the four faces, one screen object, four buttons
 ```
 
 The split is the SDK's, not ours: an app ships a service process and one or more GUI
@@ -58,13 +58,13 @@ host, which is what makes the engine testable: 751 assertions without a watch.
 | `SessionFileDevice.hpp` / `.cpp` | the store's seam over `SDK::Interface::IFileSystem` |
 | `CsvFileDevice.hpp` / `.cpp` | the export's sink over the same file system |
 
-`Apps/LVGL-GUI/gui/` is the shell. `MainScreen` holds every widget for all four faces and
+`Apps/Brush/gui/` is the shell. `MainScreen` holds every widget for all four faces and
 shows the one the model names; nothing is created or destroyed on a face change.
 `Model` holds the last snapshot, the face in view and the button map. The generated font
 faces live in `assets/fonts/`. `GuiApp.cpp` is the LVGL entry point and constructs both
 objects in static storage.
 
-`Apps/BrushLVGL-CMake/` is the arm build: the service links `Libs` and the SDK; the GUI
+`Apps/Brush-CMake/` is the arm build: the service links `Libs` and the SDK; the GUI
 links its own sources and the SDK but no `Libs` objects. That is why the four quadrant names
 are duplicated in `MainScreen.cpp`: calling `brush::BrushTimer::quadrantName()` from the GUI
 would fail the arm link while passing in the simulator, which links `Libs` into the same

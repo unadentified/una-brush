@@ -315,7 +315,7 @@ fourth state.
 
 ### m5 — minor: the app's state numbers are hardcoded in the GUI
 
-`app/Software/Apps/LVGL-GUI/gui/src/Model.cpp:231` compares `mState.timerState` to bare
+`app/Software/Apps/Brush/gui/src/Model.cpp:231` compares `mState.timerState` to bare
 `1u` / `2u` with a comment, instead of `brush::TimerState::Running/Paused`.
 **User experience:** none today. It is one enum reorder away from the long press silently
 starting to exit the app mid-session, with no compiler warning.

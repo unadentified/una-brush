@@ -62,7 +62,7 @@ per-script assertion count. The expected last line is
 
 ## Generated files
 
-The font faces in `app/Software/Apps/LVGL-GUI/assets/fonts/` are generated from
+The font faces in `app/Software/Apps/Brush/assets/fonts/` are generated from
 `assets/assets.json` by the SDK's `lvgl_assets.py`; the `.c` files are committed so a build
 needs no Node.js. Change the JSON and regenerate; never edit a generated face by hand.
 

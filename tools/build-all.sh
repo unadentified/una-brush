@@ -33,7 +33,7 @@ trap 'rm -f "$LOG"' EXIT
 
 echo "== configure"
 # The version is the tag, not a number typed into this script once: a build from v0.2.0
-# that ships BrushLVGL_0.1.0.uapp is a build nobody can identify on a watch. With no tag
+# that ships Brush_0.1.0.uapp is a build nobody can identify on a watch. With no tag
 # on this commit, the manifest's appVersion is the answer.
 VER=$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//')
 if [ -z "$VER" ]; then
@@ -43,7 +43,7 @@ fi
 echo "   version $VER"
 
 if ! cmake -G "Unix Makefiles" \
-      -S app/Software/Apps/BrushLVGL-CMake \
+      -S app/Software/Apps/Brush-CMake \
       -B build-arm \
       -DCMAKE_BUILD_TYPE=Release \
       -DBUILD_VERSION="$VER" >"$LOG" 2>&1; then

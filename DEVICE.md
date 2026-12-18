@@ -3,7 +3,7 @@
 The constraints the UI is designed against, kept in the repository so that a design review
 is grounded in measurements rather than in generic advice. The numbers below come from the
 constants in
-[`app/Software/Apps/LVGL-GUI/gui/src/MainScreen.cpp`](app/Software/Apps/LVGL-GUI/gui/src/MainScreen.cpp)
+[`app/Software/Apps/Brush/gui/src/MainScreen.cpp`](app/Software/Apps/Brush/gui/src/MainScreen.cpp)
 and from the geometry check in
 [`app/Tests/Sim/check-circles.py`](app/Tests/Sim/check-circles.py), not from memory.
 

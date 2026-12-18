@@ -1,6 +1,6 @@
 # Brush on the PC simulator. The same shape as the sibling app repos'
 # Software/simulator: the app's real service (Software/Libs) and real GUI
-# (Apps/LVGL-GUI) built for the host against the SDK's mock kernel, plus the
+# (Apps/Brush) built for the host against the SDK's mock kernel, plus the
 # SDK's simulator, LVGL port and SDL2 host.
 #
 #   UNA_SDK=/home/hermes/una-sdk cmake -S app/Software/simulator \
@@ -26,7 +26,7 @@ include($ENV{UNA_SDK}/cmake/una-simulator.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/../Libs/libs.cmake)
 
 # GUI_APP_SOURCES, GUI_APP_INCLUDE_DIRS
-include(${CMAKE_CURRENT_SOURCE_DIR}/../Apps/LVGL-GUI/lvgl-gui.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/../Apps/Brush/brush.cmake)
 
 # Flat output directory, whatever the generator's per-config rules say, so the
 # binary is always build/bin/BrushSimulator.

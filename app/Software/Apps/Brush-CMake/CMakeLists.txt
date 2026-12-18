@@ -7,7 +7,7 @@ cmake_minimum_required(VERSION 3.21)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/build")
 
 # App configuration
-set(APP_NAME "BrushLVGL")
+set(APP_NAME "Brush")
 set(APP_TYPE "Utility")
 set(DEV_ID "UNA")
 set(APP_ID "30D5235602AC2DAF")
@@ -15,7 +15,7 @@ set(RESOURCES_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../../../Resources")
 # Where the merged .uapp and the two map files land, kept out of the source tree.
 set(OUTPUT_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../../../Output")
 set(LIBS_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../../Libs")
-set(GUI_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../LVGL-GUI")
+set(GUI_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../Brush")
 
 if("$ENV{UNA_SDK}" STREQUAL "")
     message(FATAL_ERROR "UNA_SDK environment variable is not set. Point it at the SDK root.")
@@ -35,7 +35,7 @@ include($ENV{UNA_SDK}/cmake/una-sdk.cmake)
 include(${LIBS_PATH}/libs.cmake)
 
 # Includes GUI_APP_SOURCES, GUI_APP_INCLUDE_DIRS
-include(${GUI_PATH}/lvgl-gui.cmake)
+include(${GUI_PATH}/brush.cmake)
 
 project(${APP_NAME})
 

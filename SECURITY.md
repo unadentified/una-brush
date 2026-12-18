@@ -6,7 +6,7 @@ the code, the build and release, and what GitHub enforces.
 
 ## Security model
 
-**Run time.** `Service` owns the timer and the session store; `BrushLVGL` draws and holds no
+**Run time.** `Service` owns the timer and the session store; The GUI process draws and holds no
 durable state. The app opens no socket, includes no network client, asks for no radio and
 declares `requiredHardware: []`. Its manifest says it does not sense the brush, and nothing
 in the code reads a sensor. Its inputs are the wearer's button presses and its own

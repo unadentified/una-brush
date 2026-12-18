@@ -85,7 +85,7 @@ The Timer face prints the action of the moment in the amber arc over `SELECT`: `
 ### From a release
 
 Each [release](https://github.com/unadentified/una-brush/releases) attaches
-`BrushLVGL_<version>.uapp`. The release notes give the file's size and SHA-256, so a
+`Brush_<version>.uapp`. The release notes give the file's size and SHA-256, so a
 download can be checked before it is installed. The same release also carries
 `Brush_<version>.zip`, the three-file archive the app portal takes (the `.uapp`, the
 manifest and the icon), for anyone installing through the store rather than by hand.
@@ -95,7 +95,7 @@ pyserial:
 
 ```bash
 pip install pyserial
-python3 Utilities/Scripts/una_watch/una_watch.py install BrushLVGL_<version>.uapp
+python3 Utilities/Scripts/una_watch/una_watch.py install Brush_<version>.uapp
 ```
 
 Run that from the root of an [SDK checkout](https://github.com/UNAWatch/una-sdk).
@@ -127,7 +127,7 @@ back to `appVersion` in [`app/app-manifest.json`](app/app-manifest.json).
 - **git**, to clone this repository and the SDK.
 - **CMake 3.21 or newer** for the simulator and the watch package:
   `app/Software/simulator/CMakeLists.txt` and
-  `app/Software/Apps/BrushLVGL-CMake/CMakeLists.txt` both call
+  `app/Software/Apps/Brush-CMake/CMakeLists.txt` both call
   `cmake_minimum_required(VERSION 3.21)`. The host suite asks for 3.10.
 - **A C++17 compiler** (`g++` or `clang++`): the host suite and the simulator set
   `CMAKE_CXX_STANDARD 17` and `CMAKE_CXX_STANDARD_REQUIRED ON`.
@@ -182,7 +182,7 @@ the `una-sim` container with this repository and the SDK mounted at the same pat
 UNA_SDK=/path/to/una-sdk bash tools/build-all.sh
 ```
 
-The script configures `app/Software/Apps/BrushLVGL-CMake` in `build-arm`, builds the
+The script configures `app/Software/Apps/Brush-CMake` in `build-arm`, builds the
 service and GUI ELF files, and leaves the merged package in `app/Output/` with the two map
 files beside it. It fails when the compiler or the `.uapp` is missing rather than reporting
 a successful build without an artifact.
@@ -231,7 +231,7 @@ Service  (Libs/Sources)          the timer, the session list, the CSV export
       ▲                    │
       │  Messages.hpp      │  fixed-size structs, ids 0x01..0x04 and 0x10
       ▼                    ▲
-BrushLVGL  (Apps/LVGL-GUI)       the four faces, one screen object, four buttons
+Brush     (Apps/Brush)            the four faces, one screen object, four buttons
 ```
 
 The split is the SDK's: an app ships a service process and one or more GUI processes, and
@@ -309,8 +309,8 @@ time, its length and how much of it was completed.
 | Path | What |
 |---|---|
 | `app/Software/Libs/` | the portable core: timer, sessions, days, CSV, faces, messages, service |
-| `app/Software/Apps/LVGL-GUI/` | the GUI process: one screen object and its four faces |
-| `app/Software/Apps/BrushLVGL-CMake/` | the arm build and `.uapp` packaging |
+| `app/Software/Apps/Brush/` | the GUI process: one screen object and its four faces |
+| `app/Software/Apps/Brush-CMake/` | the arm build and `.uapp` packaging |
 | `app/Software/simulator/` | the same processes on the SDK's mock kernel, with SDL2 |
 | `app/Tests/Host/` | the five SDK-free host suites |
 | `app/Tests/Sim/` | the six simulator scripts, the fixture and the clock shim |
@@ -341,7 +341,7 @@ file docs/screens/*.png
 grep -n 'constexpr SDK::MessageType::Type' app/Software/Libs/Header/Messages.hpp
 
 # 5. the four faces
-grep -n 'enum class Face' -A 7 app/Software/Apps/LVGL-GUI/gui/include/gui/Model.hpp
+grep -n 'enum class Face' -A 7 app/Software/Apps/Brush/gui/include/gui/Model.hpp
 ```
 
 Command 1 prints `751 assertions`; the individual `Results:` lines are 103, 475, 66, 50
@@ -356,7 +356,7 @@ MIT, see [`LICENSE`](LICENSE). That covers this repository's code; it grants no 
 the UNA name or logos, which are trademarks of UNA Watch Ltd. The three generated faces are
 rasterised from Poppins Medium, Copyright 2014-2017 Indian Type Foundry, under the SIL Open
 Font License 1.1; the licence and the generation command are in
-[`assets/fonts_src/README.md`](app/Software/Apps/LVGL-GUI/assets/fonts_src/README.md).
+[`assets/fonts_src/README.md`](app/Software/Apps/Brush/assets/fonts_src/README.md).
 
 ## Contributing
 
