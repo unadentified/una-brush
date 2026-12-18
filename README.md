@@ -86,7 +86,9 @@ The Timer face prints the action of the moment in the amber arc over `SELECT`: `
 
 Each [release](https://github.com/unadentified/una-brush/releases) attaches
 `BrushLVGL_<version>.uapp`. The release notes give the file's size and SHA-256, so a
-download can be checked before it is installed.
+download can be checked before it is installed. The same release also carries
+`Brush_<version>.zip`, the three-file archive the app portal takes (the `.uapp`, the
+manifest and the icon), for anyone installing through the store rather than by hand.
 
 Install the `.uapp` with the SDK's install tool, which needs Python 3.8 or newer and
 pyserial:
