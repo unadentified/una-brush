@@ -26,3 +26,23 @@ __pycache__/
 .vscode/
 .idea/
 .DS_Store
+
+# Secrets. An ignore file is a backstop, not a store: it only stops an accidental
+# `git add -A`. Nothing here is ever committed, and nothing here belongs in the tree.
+.env
+.env.*
+!.env.example
+*.env
+*secret*
+!*secret*.md
+*keys*.json
+*credentials*.json
+!*credentials*.md
+*.pem
+*.key
+id_*
+auth.json
+*cookies*
+*.db
+*.sqlite*
+*.log
