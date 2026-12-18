@@ -142,8 +142,9 @@ wrap modulus. `L1` and `L2` walk them and the session keeps running while anothe
 the glass, because the timer lives in the service.
 
 - **Timer** draws the quadrant name, the `M:SS` countdown in the 72 px face, a ring of four
-  90-degree segments at radius 100, the amber action arc at radius 105 over `SELECT`, the
-  `BACK` hint, and the zone banner for 1.5 s after a change.
+  90-degree segments at radius 100, the amber action arc at radius 105 centred on the
+  `SELECT` bearing, and the zone banner for 1.5 s after a change. It prints no button words:
+  the case is already labelled, and the dial says what the session is doing instead.
 - **Today** draws Morning and Evening with a check or a hollow ring, the streak, and one
   state line: `Last brush HH:MM`, `Yesterday HH:MM` or `No brushes yet`.
 - **Week** draws the last seven days, today last, two marks a day. A filled dot is brushed,

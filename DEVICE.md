@@ -99,7 +99,7 @@ of the 4 × 4 × 4 cube; nothing else reaches the panel.
 | `kInk` | `0x00C0C0` | finished zones, filled dots, checks, face titles, the active pager dot |
 | `kMist` | `0x80C0C0` | the quadrant name, hints, the destination line, secondary labels |
 | `kOpen` | `0x808080` | an unfinished mark and an inactive pager dot; the chevrons use `Col::GRAY`, the same value |
-| `kAmber` | `0xC08000` | the action arc and its word, and nothing else |
+| `kAmber` | `0xC08000` | the action arc, and nothing else |
 | `kDone` | `0x00C000` | the check on a full session and the streak beside it |
 | `Col::WHITE` | `0xC0C0C0` | the countdown and row labels |
 | `Col::BLACK` | `0x000000` | the background and the inverted zone banner's text |
@@ -114,11 +114,12 @@ from amber still sees which row is which.
 - **Text is measured, not estimated.** Each block in `MainScreen.cpp` names its band, both
   bounds and the measured width of its widest string. The countdown, the zone name, the
   state line and the Week grid each have a comment saying what binds them.
-- **Hints sit beside the buttons.** The action is on `SELECT` and the way out is `BACK`, so
-  the words sit near those buttons rather than in a centred pill that names neither.
-- **The action word lives in the arc, not on the dial.** `START`, `PAUSE`, `RESUME` and
-  `CLEAR` sit in the amber arc over `SELECT` at radius 105, outside the progress ring, so
-  the word never costs a degree of the countdown.
+- **The case is the label.** The words `SELECT` and `BACK` are moulded into the housing, so
+  the faces do not print them again. The Timer face marks the button with position instead of
+  text: the amber arc is centred on the bearing the case moulds `SELECT` at.
+- **The arc carries no word.** It sits outside the ring at radius 105, so marking a button
+  never costs a degree of the countdown, and what the session is doing stays in the dial's
+  own words - `Ready`, `PAUSED`, `Done`, `Ended early`.
 - **The pager is hidden during a session.** While the timer is counting down, running or
   paused, the only things that matter are the zone and the time; four dots and two
   chevrons are clutter at arm's length with a wet hand.

@@ -57,8 +57,8 @@ no claim to detect technique or coverage.
 
 | | |
 |---|---|
-| ![Timer face during a session: Upper left, the digits 1:55, the top-left ring segment partly filled, PAUSE in the amber arc and BACK at the foot](docs/screens/timer.png) | ![Today face: a hollow ring beside Morning, a check beside Evening, 3-day streak, and Last brush 20:30](docs/screens/today.png) |
-| **Timer**: the quadrant, the countdown and a four-segment ring; the amber action arc sits outside the ring over `SELECT`. The pager is hidden while a session runs | **Today**: the two half-days as shapes, the streak, and the last brush on the watch's 24-hour clock |
+| ![Timer face during a session: Upper left, the digits 1:55, the top-left ring segment partly filled, and the amber arc at two o'clock](docs/screens/timer.png) | ![Today face: a hollow ring beside Morning, a check beside Evening, 3-day streak, and Last brush 20:30](docs/screens/today.png) |
+| **Timer**: the quadrant, the countdown and a four-segment ring; the amber action arc sits outside the ring, centred on the `SELECT` bearing. The pager is hidden while a session runs | **Today**: the two half-days as shapes, the streak, and the last brush on the watch's 24-hour clock |
 | ![Week face: AM and PM columns over seven rows from Tuesday to Monday; Saturday and Sunday carry two filled dots, Monday a dash for the morning and a dot for the evening](docs/screens/week.png) | ![Menu face: Menu, Export sessions, sessions.csv -> USB, and SELECT exports](docs/screens/menu.png) |
 | **Week**: the last seven days, today last; a filled dot is brushed, a ring missed, a dash still to come | **Menu**: export is an action on `SELECT`; after a write the destination line becomes `N sessions -> USB` |
 
@@ -86,10 +86,13 @@ gesture that leaves the app is a hold, and a hold is the one thing a stranger ca
 
 ![The first page of the tutorial: Brush, two minutes, four zones, a buzz at each change, and SELECT: next](docs/screens/tutorial.png)
 
-The hints name the words moulded on the case, `SELECT` and `BACK`, never `L1` or `R2`.
-The Timer face prints the action of the moment in the amber arc over `SELECT`: `START`,
-`PAUSE`, `RESUME` or `CLEAR`. `BACK` is printed at the foot of the Timer face. Menu prints
-`SELECT exports`. Today and Week print no hint; their pager is the whole instruction.
+The case is the label: it moulds `SELECT` and `BACK`, so the faces print no button words of
+their own. The Timer face marks `SELECT` with the amber arc instead of naming it - the arc is
+centred on the bearing the case moulds the word at, measured off the simulator's housing skin
+at 59 degrees clockwise of twelve - and says what the session is doing in the dial: `Ready`,
+`PAUSED`, `Done` or `Ended early`. Menu is the one exception, printing `SELECT exports`,
+because export has no other affordance. Today and Week print no hint; their pager is the
+whole instruction.
 
 ## Install
 
