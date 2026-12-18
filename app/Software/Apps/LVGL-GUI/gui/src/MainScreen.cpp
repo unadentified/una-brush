@@ -798,8 +798,8 @@ void MainScreen::drawTimer()
     else if (running)
     {
         const uint8_t q = (s.quadrant < 4u) ? s.quadrant : 3u;
-        std::snprintf(line, sizeof line, "face Timer q=%u '%s' %s", static_cast<unsigned>(q),
-                      kQuadrantName[q], clock);
+        std::snprintf(line, sizeof line, "face Timer q=%u '%s' %s%s", static_cast<unsigned>(q),
+                      kQuadrantName[q], clock, banner ? " banner" : "");
     }
     else if (paused)
     {

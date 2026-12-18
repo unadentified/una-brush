@@ -35,6 +35,7 @@
 # expect: face Timer q=0 'Upper left' 1:5
 # expect: backlight: held on
 # expect: haptic: quadrant 1
+# expect: face Timer q=1 'Upper right' 1:30 banner
 # expect: haptic: quadrant 2
 # expect: haptic: quadrant 3
 # expect: face Timer q=1 'Upper right' 1:0
@@ -61,7 +62,7 @@
 3900 screenshot prep
 
 # Let all four zones run out. The count ends ~6.3 s in, so Done lands at ~126 s.
-127000 screenshot summary
+127400 screenshot summary
 
 # Today now: one evening tick, streak 1, and the session's own time.
 127500 click L2
