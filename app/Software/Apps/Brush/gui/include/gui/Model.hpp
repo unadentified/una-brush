@@ -70,8 +70,16 @@ public:
     /// The screen that receives model events. Exactly one is bound at a time.
     void bind(MainScreen* screen) { mScreen = screen; }
 
+    /// Leave the first-run pages, and tell the service so they never return.
+    void finishTutorial();
+
     /// Exit the application.
     void exitApp();
+
+    /// The first-run pages are showing: 0 and 1 are pages, kNoTutorial is off.
+    static constexpr uint8_t kNoTutorial = 255u;
+    bool    tutorialVisible() const { return mTutorialPage < 2u; }
+    uint8_t tutorialPage() const { return mTutorialPage; }
 
     /// One button code, as the kernel delivers it. See the control map above.
     void keyEvent(uint8_t code);
@@ -138,6 +146,9 @@ private:
 
     Face        mFace;            ///< The face in view
     bool        mExportPending;   ///< an EXPORT_CSV is in flight
+
+    /// 0..1 while the first-run pages are up, kNoTutorial when they are not.
+    uint8_t     mTutorialPage;
 
     KeyState    mKeys[static_cast<uint8_t>(Key::Count)];
 };

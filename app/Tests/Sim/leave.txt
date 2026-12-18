@@ -1,0 +1,21 @@
+# Brush: leaving the app.
+#
+# The way out is a 600 ms hold on BACK, and nothing about a hold is visible on a
+# glass. The report from the watch was that leaving took a hold and then more
+# presses; this script holds the line at one gesture: press BACK, keep it down
+# for 700 ms, and the GUI says it is exiting.
+#
+# The run ends when the app exits, so there is no `exit` step: the process is
+# already gone, and the harness reads the same log either way.
+#
+# expect: Manually exiting the application
+# expect: face Timer
+
+1000 screenshot boot
+
+# Press, hold past kLongPressMs (600), release: one gesture, not a sequence.
+2000 press R2
+2750 release R2
+
+# The script still needs an end marker; the app is already gone by then.
+5000 exit

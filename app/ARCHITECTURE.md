@@ -64,6 +64,14 @@ shows the one the model names; nothing is created or destroyed on a face change.
 faces live in `assets/fonts/`. `GuiApp.cpp` is the LVGL entry point and constructs both
 objects in static storage.
 
+The first-run pages are a third state of the screen, not a fifth face: `Model` keeps the
+page number (0, 1, or "off") and `MainScreen::redraw()` draws the pages *instead of* every
+face when the snapshot carries `FLAG_SHOW_TUTORIAL`. The flag exists while the service
+cannot find `tutorial.seen` in its own folder; `SELECT` walks the pages, the last one sends
+`TUTORIAL_DONE`, and the service writes the marker so the flag never comes back. Keeping
+the pages out of the face ring is what stops the pager offering faces a stranger has not
+been told about yet.
+
 `Apps/Brush-CMake/` is the arm build: the service links `Libs` and the SDK; the GUI
 links its own sources and the SDK but no `Libs` objects. That is why the four quadrant names
 are duplicated in `MainScreen.cpp`: calling `brush::BrushTimer::quadrantName()` from the GUI

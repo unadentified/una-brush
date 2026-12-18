@@ -41,6 +41,7 @@ constexpr SDK::MessageType::Type REQUEST_STATE = 0x00000001;  // "send me the cu
 constexpr SDK::MessageType::Type TAP           = 0x00000002;  // start / pause / resume
 constexpr SDK::MessageType::Type LONG_PRESS    = 0x00000003;  // end the session early
 constexpr SDK::MessageType::Type EXPORT_CSV    = 0x00000004;  // write sessions.csv, report back
+constexpr SDK::MessageType::Type TUTORIAL_DONE = 0x00000005;  // the first-run pages were read
 
 // --- Service -> GUI ---
 constexpr SDK::MessageType::Type STATE = 0x00000010;
@@ -48,6 +49,7 @@ constexpr SDK::MessageType::Type STATE = 0x00000010;
 enum StateFlags : uint8_t {
     FLAG_ENDED_EARLY = 1 << 0,  // the session was ended before the two minutes were up
     FLAG_DONE        = 1 << 1,  // the timer reached Done (full or early)
+    FLAG_SHOW_TUTORIAL = 1 << 2,  // this is the first start: read the pages first
 };
 
 /// What the last export did. Latched: it stays on the face until the next
@@ -86,6 +88,15 @@ struct ExportCsv : public SDK::MessageBase
 {
     ExportCsv() : SDK::MessageBase(EXPORT_CSV) {}
 };
+
+/// The wearer has read the first-run pages (or skipped them). The service writes
+/// the marker, so the pages never come back - a tutorial on every launch is a
+/// dialog, not a tutorial.
+struct TutorialDone : public SDK::MessageBase
+{
+    TutorialDone() : SDK::MessageBase(TUTORIAL_DONE) {}
+};
+static_assert(sizeof(TutorialDone) <= 216, "TutorialDone exceeds the message pool");
 static_assert(sizeof(ExportCsv) <= 216, "ExportCsv exceeds the message pool");
 
 /**

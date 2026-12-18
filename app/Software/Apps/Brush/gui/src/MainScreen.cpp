@@ -452,6 +452,24 @@ void MainScreen::buildTimer()
     mDoneCheck = checkMark(mRoot, 52, kStateLineY - 2, kDone);
     mHintBack   = Draw::label(mRoot, &brush_14, "BACK", kHintBackX, kHintBackY,
                               kHintBackW, LV_TEXT_ALIGN_RIGHT, kMist);
+
+    buildTutorial();
+}
+
+void MainScreen::buildTutorial()
+{
+    // Two pages, centred in the r96 text-safe circle. The words are the whole
+    // point: the app's keys are not printed anywhere else on a first run, and
+    // the way out - a hold on BACK - is the one thing a wearer cannot guess.
+    mTutTitle = Draw::label(mRoot, &brush_18, "Brush", 20, 52, 200,
+                            LV_TEXT_ALIGN_CENTER, kInk);
+    for (uint8_t i = 0; i < 3; ++i)
+    {
+        mTutLine[i] = Draw::label(mRoot, &brush_14, "", 20, 96 + 26 * i, 200,
+                                  LV_TEXT_ALIGN_CENTER, kMist);
+    }
+    mTutHint = Draw::label(mRoot, &brush_14, "SELECT: next", 20, 176, 200,
+                           LV_TEXT_ALIGN_CENTER, kAmber);
 }
 
 void MainScreen::buildToday()
@@ -527,6 +545,35 @@ void MainScreen::buildMenu()
 
 // --- Visibility ------------------------------------------------------------
 
+void MainScreen::showTutorial(bool show)
+{
+    const bool hide = !show;
+    Draw::setHidden(mTutTitle, hide);
+    for (uint8_t i = 0; i < 3; ++i)
+    {
+        Draw::setHidden(mTutLine[i], hide);
+    }
+    Draw::setHidden(mTutHint, hide);
+}
+
+void MainScreen::drawTutorial()
+{
+    static const char* const kTitles[2] = {"Brush", "Leaving"};
+    static const char* const kLines[2][3] = {
+        {"Two minutes", "Four zones", "A buzz at each change"},
+        {"BACK ends a session", "Hold BACK to leave", "Left keys: change face"},
+    };
+    static const char* const kHints[2] = {"SELECT: next", "SELECT: done"};
+
+    const uint8_t page = (mModel.tutorialPage() < 2u) ? mModel.tutorialPage() : 1u;
+    setText(mTutTitle, kTitles[page]);
+    for (uint8_t i = 0; i < 3; ++i)
+    {
+        setText(mTutLine[i], kLines[page][i]);
+    }
+    setText(mTutHint, kHints[page]);
+}
+
 void MainScreen::showTimer(bool show)
 {
     const bool hide = !show;
@@ -600,8 +647,28 @@ void MainScreen::showMenu(bool show)
 void MainScreen::redraw()
 {
     const Model::Face face = mModel.face();
+    const bool tutorial = mModel.tutorialVisible();
 
     drawPager();
+
+    showTutorial(tutorial);
+    if (tutorial)
+    {
+        // Nothing else on the glass: four faces of widgets behind a first-run
+        // page would be a crowd, and the pager would offer faces to swipe to
+        // that the pages are about to explain.
+        showTimer(false);
+        showToday(false);
+        showWeek(false);
+        showMenu(false);
+        drawTutorial();
+
+        char line[48];
+        std::snprintf(line, sizeof line, "face Tutorial page %u",
+                      static_cast<unsigned>(mModel.tutorialPage()));
+        logLine(line);
+        return;
+    }
 
     showTimer(face == Model::Face::Timer);
     showToday(face == Model::Face::Today);
@@ -628,7 +695,8 @@ void MainScreen::drawPager()
     // are four dots too many at arm's length with a wet hand.
     const bool busy = (st == static_cast<uint8_t>(brush::TimerState::Prep)) ||
                       (st == static_cast<uint8_t>(brush::TimerState::Running)) ||
-                      (st == static_cast<uint8_t>(brush::TimerState::Paused));
+                      (st == static_cast<uint8_t>(brush::TimerState::Paused)) ||
+                      mModel.tutorialVisible();
 
     const uint8_t inView = static_cast<uint8_t>(mModel.face());
     for (uint8_t k = 0; k < 4; ++k)

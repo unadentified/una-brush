@@ -59,6 +59,10 @@ private:
     /// surface, so an unchanged line must not be repeated.
     void logLine(const char* line);
 
+    void buildTutorial();
+    void showTutorial(bool show);
+    void drawTutorial();
+
     void showTimer(bool show);
     void showToday(bool show);
     void showWeek(bool show);
@@ -116,6 +120,13 @@ private:
     lv_obj_t* mMenuRow;        ///< "Export sessions"
     lv_obj_t* mMenuDest;       ///< "4 sessions -> USB"
     lv_obj_t* mMenuHint;       ///< "SELECT exports"
+
+    // First run: two pages, built once and filled per page. They are the only
+    // thing on the glass until the wearer has read them, which is the one place
+    // the app can say how it is left again.
+    lv_obj_t* mTutTitle;       ///< "Brush" / "Leaving"
+    lv_obj_t* mTutLine[3];     ///< the three lines of the page
+    lv_obj_t* mTutHint;        ///< "SELECT: next" / "SELECT: start"
 
     char     mLastLog[80];   ///< the last line logged, so a redraw can stay quiet
     uint8_t  mLastZone;      ///< the zone the last redraw saw

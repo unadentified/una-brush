@@ -25,6 +25,14 @@
 #include "Session.hpp"
 #include "SessionFileDevice.hpp"
 
+namespace brush
+{
+/// The first-run marker, in the app's own root beside sessions.jsonl: its
+/// absence is the only thing that makes the tutorial appear, and the pages
+/// write it once so they are a first run and not a launch dialog.
+constexpr const char* kTutorialMarkerPath = "tutorial.seen";
+}  // namespace brush
+
 class Service
 {
 public:
@@ -77,10 +85,16 @@ private:
     /// Rebuild mFaces when a session was recorded or the local day has changed.
     void refreshFaces(uint64_t nowEpochSec);
 
+    /// The first-run marker: absent means this is the first start, so the
+    /// snapshot carries FLAG_SHOW_TUTORIAL and the GUI reads its pages first.
+    bool tutorialSeen() const;
+    void markTutorialSeen();
+
     /// Milliseconds on the monotonic kernel clock the timer is driven by.
     uint64_t nowMs();
 
     SDK::Kernel&                                       mKernel;
+    SDK::Interface::IFileSystem&                       mFs;
     SDK::Metric::MonotonicTime<SDK::Interface::ISystem> mTime;
     SDK::Timer                                         mTick;
 
@@ -96,6 +110,8 @@ private:
 
     int32_t mLocalOffset;   ///< cached result of localOffsetMinutes()
     bool    mOffsetKnown;
+
+    bool    mTutorialPending;  ///< first start: the pages have not been read
 
     uint8_t mLastQuadrant;  ///< the quadrant the last vibration announced
     bool    mEndNotified;   ///< the end-of-session beep has fired

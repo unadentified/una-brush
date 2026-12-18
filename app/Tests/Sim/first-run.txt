@@ -1,0 +1,33 @@
+# Brush: the first start - the pages, and the way out of the app.
+#
+# first-run: yes is the whole point: the run starts on a file system with no
+# tutorial.seen marker, which is the only thing that makes the pages appear.
+# Every other script is a returning wearer and therefore starts on the Timer
+# face - with or without the session fixture.
+#
+# The pages exist because the gesture that leaves this app is a hold on BACK,
+# and nothing on a first run says so: the report from the watch was "hard to
+# exit ... hold and multiple presses ... not clear in the beginning".
+#
+# Page 0 says what the app is, page 1 says what the keys do - BACK ends a
+# session, HOLD BACK leaves, L1/L2 change the face. SELECT walks the pages; the
+# last SELECT starts nothing, it only puts the timer on the glass, so a wearer
+# reading the tutorial cannot start a session by accident.
+#
+# expect: face Tutorial page 0
+# expect: face Tutorial page 1
+# expect: face Timer
+# expect-file: tutorial.seen
+
+1000 screenshot tutorial
+
+# SELECT: page 0 -> page 1
+1500 click R1
+2200 screenshot tut_page1
+
+# SELECT on the last page leaves the pages and lands on the idle timer.
+# The marker is written by the service, so the pages never come back.
+3000 click R1
+3600 screenshot tut_timer
+
+3800 exit

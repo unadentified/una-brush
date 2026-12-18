@@ -75,6 +75,17 @@ session. On Menu it runs the export. `BACK` is `R2`: a short press ends a sessio
 is in the get-ready count or running or paused, and does nothing when there is no session.
 A press held for 600 ms or more exits the app.
 
+### First start
+
+The first time the app runs it opens on two pages instead of the timer: what the two
+minutes are, and what the four buttons do - `BACK` ends a session, a hold on `BACK` leaves
+the app, `L1`/`L2` change the face. `SELECT` walks the pages and `BACK` skips them; neither
+starts a session. The pages are written to `tutorial.seen` in the app's own folder the
+moment they are finished, so they appear once and never again. They exist because the
+gesture that leaves the app is a hold, and a hold is the one thing a stranger cannot guess.
+
+![The first page of the tutorial: Brush, two minutes, four zones, a buzz at each change, and SELECT: next](docs/screens/tutorial.png)
+
 The hints name the words moulded on the case, `SELECT` and `BACK`, never `L1` or `R2`.
 The Timer face prints the action of the moment in the amber arc over `SELECT`: `START`,
 `PAUSE`, `RESUME` or `CLEAR`. `BACK` is printed at the foot of the Timer face. Menu prints

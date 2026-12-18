@@ -62,6 +62,7 @@ brush::SessionRecord sRecords[brush::kSessionWindow];
 
 Service::Service(SDK::Kernel& kernel)
     : mKernel(kernel)
+    , mFs(kernel.fs)
     , mTime(kernel.sys)
     , mTick(kTickMs)
     , mTimer()
@@ -72,6 +73,7 @@ Service::Service(SDK::Kernel& kernel)
     , mFacesValid(false)
     , mLocalOffset(0)
     , mOffsetKnown(false)
+    , mTutorialPending(true)
     , mLastQuadrant(0u)
     , mEndNotified(false)
     , mExportState(brush::Message::EXPORT_NONE)
@@ -86,6 +88,47 @@ Service::Service(SDK::Kernel& kernel)
     mTime.init();
     // Inactive until the GUI starts; see onStartGUI().
     mTick.stop();
+
+    // Read once: the marker is written the first time the pages are finished,
+    // and never removed, so the pages are a first run and not a launch dialog.
+    mTutorialPending = !tutorialSeen();
+}
+
+bool Service::tutorialSeen() const
+{
+    return mFs.exist(brush::kTutorialMarkerPath);
+}
+
+void Service::markTutorialSeen()
+{
+    if (tutorialSeen())
+    {
+        mTutorialPending = false;
+        return;
+    }
+
+    auto file = mFs.file(brush::kTutorialMarkerPath);
+    if (!file || !file->open(true, true))
+    {
+        // Not fatal: the pages simply come back next launch. Say so rather than
+        // pretending the marker landed.
+        LOG_WARNING("could not open %s; the first-run pages stay armed\n",
+                    brush::kTutorialMarkerPath);
+        return;
+    }
+
+    const char marker[] = "1\n";
+    std::size_t wrote = 0u;
+    const bool ok = file->write(marker, sizeof marker - 1u, wrote);
+    file->close();
+    if (!ok || wrote != sizeof marker - 1u)
+    {
+        LOG_WARNING("could not write %s; the first-run pages stay armed\n",
+                    brush::kTutorialMarkerPath);
+        return;
+    }
+
+    mTutorialPending = false;
 }
 
 uint64_t Service::nowMs()
@@ -197,6 +240,10 @@ void Service::pushState()
     if (mTimer.endedEarly())
     {
         s.flags |= brush::Message::FLAG_ENDED_EARLY;
+    }
+    if (mTutorialPending)
+    {
+        s.flags |= brush::Message::FLAG_SHOW_TUTORIAL;
     }
 
     s.streak     = mFaces.streak;
@@ -520,6 +567,11 @@ void Service::run()
 
                 case brush::Message::LONG_PRESS:
                     onLongPress();
+                    break;
+
+                case brush::Message::TUTORIAL_DONE:
+                    markTutorialSeen();
+                    pushState();
                     break;
 
                 case brush::Message::EXPORT_CSV:

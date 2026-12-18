@@ -161,6 +161,13 @@ explain_code() {
     esac
 }
 
+has_first_run() {
+    # "# first-run: yes" in the header block means: leave the tutorial marker
+    # absent, so the pages come up. Every other script is a returning wearer -
+    # whether or not it uses the session fixture.
+    head -n 15 "$1" | grep -Eq '^# *first-run: *yes'
+}
+
 has_seed_none() {
     # # seed: none in the header block (the first 15 lines) means: no fixture.
     head -n 15 "$1" | grep -Eq '^# *seed: *none'
@@ -173,6 +180,14 @@ screenshot_steps() {
 
 expect_lines() {
     sed -n 's/^# *expect: *//p' "$1"
+}
+
+expect_files() {
+    # "# expect-file: PATH" asserts a file the run left in its own fs root. The
+    # first-run marker is the case this exists for: a tutorial that reappears on
+    # every launch is a dialog, so the file it writes has to be checked, not
+    # assumed.
+    sed -n 's/^# *expect-file: *//p' "$1"
 }
 
 shopt -s nullglob
@@ -196,6 +211,14 @@ for script in "${SCRIPT_LIST[@]}"; do
     reasons=()
 
     # --- Fixture -------------------------------------------------------------
+    # The tutorial marker is not part of the session fixture: a run that asserts
+    # a first start asks for it, every other run is a returning wearer.
+    if has_first_run "$script"; then
+        rm -f "$fsroot/tutorial.seen"
+    else
+        printf '1\n' >"$fsroot/tutorial.seen"
+    fi
+
     if has_seed_none "$script"; then
         echo "-- $name: no fixture (seed: none)"
     else
@@ -235,10 +258,19 @@ for script in "${SCRIPT_LIST[@]}"; do
         fi
     done < <(expect_lines "$script")
 
+    # --- Every "# expect-file: PATH" is in the run's fs root -----------------
+    while IFS= read -r want; do
+        [ -n "$want" ] || continue
+        asserts=$((asserts + 1))
+        if [ ! -s "$fsroot/$want" ]; then
+            reasons+=("expected file $want in the run's fs root, it is missing")
+        fi
+    done < <(expect_files "$script")
+
     # --- Screenshots for the docs -------------------------------------------
     while IFS= read -r step; do
         case "$step" in
-            timer|today|week|menu)
+            timer|today|week|menu|tutorial)
                 png=$odir/$step.png
                 if [ -s "$png" ]; then
                     cp -f "$png" "$ROOT/docs/screens/$step.png"

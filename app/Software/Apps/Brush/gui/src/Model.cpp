@@ -35,6 +35,7 @@ Model::Model()
     , mState()
     , mHaveState(false)
     , mFace(Face::Timer)
+    , mTutorialPage(kNoTutorial)
     , mExportPending(false)
 {
     // The port owns the kernel's lifecycle slot and forwards each event here, and
@@ -64,6 +65,16 @@ void Model::requestState()
 void Model::tap()
 {
     SDK::send_msg<brush::Message::Tap>(mKernel);
+}
+
+void Model::finishTutorial()
+{
+    mTutorialPage = kNoTutorial;
+    SDK::send_msg<brush::Message::TutorialDone>(mKernel);
+    if (mScreen != nullptr)
+    {
+        mScreen->redraw();
+    }
 }
 
 void Model::longPress()
@@ -202,6 +213,25 @@ void Model::onShortPress(Key key)
     switch (key)
     {
         case Key::R1:
+            // The first-run pages own SELECT while they are up: nothing else in
+            // the app may start from under them.
+            if (tutorialVisible())
+            {
+                if (mTutorialPage + 1u < 2u)
+                {
+                    mTutorialPage = static_cast<uint8_t>(mTutorialPage + 1u);
+                    if (mScreen != nullptr)
+                    {
+                        mScreen->redraw();
+                    }
+                }
+                else
+                {
+                    finishTutorial();
+                }
+                break;
+            }
+
             // SELECT. On the Menu face it is the export action; everywhere else
             // the service owns what a tap means: start, pause, resume, and
             // clearing a finished session.
@@ -219,11 +249,19 @@ void Model::onShortPress(Key key)
             }
             break;
 
-        case Key::L1: prevFace(); break;
-        case Key::L2: nextFace(); break;
+        case Key::L1: if (!tutorialVisible()) { prevFace(); } break;
+        case Key::L2: if (!tutorialVisible()) { nextFace(); } break;
 
         case Key::R2:
         {
+            // BACK on the pages skips them: a wearer who knows the app should
+            // not have to read it to get to the timer.
+            if (tutorialVisible())
+            {
+                finishTutorial();
+                break;
+            }
+
             // BACK. It stops a session - including one still in the get-ready
             // count - and does nothing at all when there is none, so a stray
             // press cannot close the app. Leaving is the HOLD, below.
@@ -322,6 +360,20 @@ bool Model::customMessageHandler(SDK::MessageBase* message)
         mState.exportRows  = msg->exportRows;
 
         mState.weekdayToday = msg->weekdayToday;
+
+        // The service owns the marker; the GUI only follows the flag. A page
+        // that is already up stays on its page across a redraw.
+        if ((mState.flags & brush::Message::FLAG_SHOW_TUTORIAL) != 0u)
+        {
+            if (mTutorialPage == kNoTutorial)
+            {
+                mTutorialPage = 0u;
+            }
+        }
+        else
+        {
+            mTutorialPage = kNoTutorial;
+        }
 
         mHaveState = true;
 
