@@ -60,7 +60,7 @@ target_compile_definitions(BrushSimulator PRIVATE
     ${UNA_SDK_DEFINES_SIMULATOR}
     ${UNA_SDK_DEFINES_GUI_LVGL}
     "LV_MEM_SIZE=(56U*1024U)"
-    APP_ID="3AC5C409E55DB248"
+    APP_ID="30D5235602AC2DAF"
     DEV_ID="UNA Simulator"
     BUILD_VERSION="0.1.0-sim"
 )
