@@ -218,8 +218,10 @@ void Service::pushState()
     s.weekdayToday = static_cast<uint8_t>((today + 3u) % 7u);
 
     // The three-second get-ready count travels as a figure, not as a deadline:
-    // the GUI has no clock (see State::prepRemainingMs).
-    const uint32_t prep = mTimer.prepRemainingMs(now);
+    // the GUI has no clock (see State::prepRemainingMs). It is measured against
+    // the same monotonic millisecond clock the timer itself was fed, not the
+    // epoch-second instant `now` that the calendar lines above need.
+    const uint32_t prep = mTimer.prepRemainingMs(nowMs());
     s.prepRemainingMs = static_cast<uint16_t>(prep > 0xFFFFu ? 0xFFFFu : prep);
 
     msg.send();
