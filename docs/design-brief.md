@@ -1,5 +1,9 @@
 # Design brief: Brush, a toothbrushing timer for UNA Watch
 
+> **Status: the design brief.** Written before the redesign pass, kept as the record of what the
+> screens had to satisfy. [`design.md`](design.md) is the direction that shipped and
+> [`../README.md`](../README.md) describes the faces as built.
+
 You are designing the visual language for a small, finished app. It is not a mock-up exercise:
 whatever you specify will be built in LVGL on the watch and must survive a 240 px round screen.
 

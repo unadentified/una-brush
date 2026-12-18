@@ -1,5 +1,8 @@
 # Second brief: Brush needs a direction, not a tidy-up
 
+> **Status: the design brief.** The second pass asked for a direction rather than a tidy-up;
+> [`design.md`](design.md) is the direction it produced, and that is what the app ships.
+
 A first design pass came back clean, legible and **plain**: white type on black, a lilac pill, a
 strip of four thin dashes, everything at the same flat depth. It reads as a wireframe. The wearer
 looks at this screen for two minutes twice a day, and the owner wants a face that feels designed,
