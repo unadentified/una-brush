@@ -46,3 +46,4 @@ auth.json
 *.db
 *.sqlite*
 *.log
+.pack/

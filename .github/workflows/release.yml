@@ -5,6 +5,10 @@ name: release
 # lists. This file keeps what is specific to this repository - its tests, its artifact
 # names - and the policy that a tag produces a release, while main publishes an
 # overwritable `build-from-main` prerelease for testing.
+#
+# Two artifacts, always both: the `.uapp` a person installs on a watch by hand, and the
+# `.zip` the app store accepts (the same `.uapp`, the stamped manifest and the icon).
+# A release carrying only the `.uapp` cannot be published to the store.
 
 on:
   push:
@@ -40,8 +44,13 @@ jobs:
         sudo apt-get install -y --no-install-recommends build-essential ninja-build libsdl2-dev
         bash tools/build-all.sh
         if [ -f tools/sim-test.sh ]; then bash tools/sim-test.sh; fi
+        # The store takes a zip (uapp + manifest + icon), never a bare .uapp, so every
+        # build that could become a release produces both. The packager refuses a stale
+        # manifest, a missing icon or more than one .uapp instead of shipping the wrong one.
+        bash tools/package-app.sh app/Output dist
       artifact_paths: |
         app/Output/*.uapp
+        dist/*.zip
 
   # A downloadable artifact for testing without a GitHub login and without waiting for a
   # tag. It is a prerelease on a moving tag, and its name says what it is: builds of main,
@@ -69,18 +78,23 @@ jobs:
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
             || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --prerelease --title "Build of main" \
                  --notes "Built from main, overwritten on every push. Not a release: no bench has been run against it."
-          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" $(find dist -name '*.uapp') --clobber
 
-          # The digest goes where the download is, in the same breath, so a copy kept
-          # elsewhere can be checked against the thing it came from. Without it, last
-          # week's .uapp in a cloud folder is just a file with a date.
-          FILE=$(find dist -name '*.uapp' | head -n 1)
-          NAME=$(basename "$FILE"); BYTES=$(stat -c %s "$FILE")
-          DIGEST=$(sha256sum "$FILE" | cut -d' ' -f1)
-          NOTES=$(printf 'Built from main at %s, overwritten on every push. Not a release: this is a build to put on a watch and try.\n\n- `%s` - %s bytes\n- sha256 `%s`\n\nCheck a copy with `sha256sum %s`.' \
-            "${GITHUB_SHA:0:7}" "$NAME" "$BYTES" "$DIGEST" "$NAME")
-          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes "$NOTES"
-          echo "published main@$git_sha, $NAME $BYTES B sha256 $DIGEST" >> "$GITHUB_STEP_SUMMARY"
+          # Both artifacts go up together, so a release can never end up carrying only one.
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" \
+            $(find dist -maxdepth 1 \( -name '*.uapp' -o -name '*.zip' \) | sort) --clobber
+
+          # The digests go where the download is, in the same breath, so a copy kept
+          # elsewhere can be checked against the thing it came from.
+          NOTES_FILE=$(mktemp)
+          printf 'Built from main at %s, overwritten on every push. Not a release: this is a build to put on a watch and try.\n\n' "$git_sha" > "$NOTES_FILE"
+          for FILE in $(find dist -maxdepth 1 \( -name '*.uapp' -o -name '*.zip' \) | sort); do
+            NAME=$(basename "$FILE"); BYTES=$(stat -c %s "$FILE")
+            DIGEST=$(sha256sum "$FILE" | cut -d' ' -f1)
+            printf -- '- `%s` - %s bytes, sha256 `%s`\n' "$NAME" "$BYTES" "$DIGEST" >> "$NOTES_FILE"
+          done
+          printf '\nCheck a copy with `sha256sum <file>`.\n' >> "$NOTES_FILE"
+          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes-file "$NOTES_FILE"
+          cat "$NOTES_FILE" >> "$GITHUB_STEP_SUMMARY"
 
   release:
     needs: build
@@ -95,18 +109,24 @@ jobs:
           name: app
           path: dist
 
-      - name: Attach the package
+      - name: Attach the package and the installer
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -la dist
           gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
             || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --generate-notes
-          gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" dist/*.uapp --clobber
-          FILE=$(find dist -name '*.uapp' | head -n 1)
-          NAME=$(basename "$FILE"); BYTES=$(stat -c %s "$FILE")
-          DIGEST=$(sha256sum "$FILE" | cut -d' ' -f1)
-          BODY=$(gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --json body -q .body)
-          NOTES=$(printf '%s\n\n- `%s` - %s bytes\n- sha256 `%s`' "$BODY" "$NAME" "$BYTES" "$DIGEST")
-          gh release edit "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --notes "$NOTES"
-          echo "$NAME $BYTES B sha256 $DIGEST" >> "$GITHUB_STEP_SUMMARY"
+
+          gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" \
+            $(find dist -maxdepth 1 \( -name '*.uapp' -o -name '*.zip' \) | sort) --clobber
+
+          NOTES_FILE=$(mktemp)
+          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --json body -q .body > "$NOTES_FILE"
+          printf '\n' >> "$NOTES_FILE"
+          for FILE in $(find dist -maxdepth 1 \( -name '*.uapp' -o -name '*.zip' \) | sort); do
+            NAME=$(basename "$FILE"); BYTES=$(stat -c %s "$FILE")
+            DIGEST=$(sha256sum "$FILE" | cut -d' ' -f1)
+            printf -- '- `%s` - %s bytes, sha256 `%s`\n' "$NAME" "$BYTES" "$DIGEST" >> "$NOTES_FILE"
+          done
+          gh release edit "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --notes-file "$NOTES_FILE"
+          cat "$NOTES_FILE" >> "$GITHUB_STEP_SUMMARY"
