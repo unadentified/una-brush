@@ -308,6 +308,7 @@ bool Model::customMessageHandler(SDK::MessageBase* message)
         mState.flags         = msg->flags;
         mState.elapsedMs     = msg->elapsedMs;
         mState.remainingMs   = msg->remainingMs;
+        mState.prepRemainingMs = msg->prepRemainingMs;
 
         mState.streak     = msg->streak;
         mState.todayTicks = msg->todayTicks;

@@ -31,6 +31,7 @@
 # expect: face Timer idle
 # expect: face Today 'Not yet today' last=-
 # expect: face Timer prep
+# expect: face Timer prep 3
 # expect: face Timer q=0 'Upper left' 1:5
 # expect: backlight: held on
 # expect: haptic: quadrant 1
