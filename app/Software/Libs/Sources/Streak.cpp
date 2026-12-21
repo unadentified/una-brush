@@ -158,6 +158,10 @@ StreakView computeStreak(const SessionRecord* r, uint16_t n, uint32_t todayDay,
 
     for (uint16_t i = 0u; i < n && r != nullptr; ++i)
     {
+        if (r[i].elapsedSec == 0u)
+        {
+            continue;   // a zero-second session is not a brush
+        }
         const uint32_t day = localDayIndex(r[i].startedAt, offsetMinutes);
         if (day < first || day > todayDay)
         {

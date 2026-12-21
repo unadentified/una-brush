@@ -450,10 +450,13 @@ void Service::recordSession()
         return;
     }
 
-    // BACK during the get-ready count is a second thought, not a session: with
-    // nothing brushed the row would still tick today's half-day and extend the
-    // streak, so a mis-press would edit the wearer's history. Record nothing.
-    if (mTimer.elapsedMs() == 0u)
+    // BACK during the get-ready count, or a session ended inside its first
+    // second, is a second thought, not a brush: the record would say 0 s and
+    // still tick today's half-day and extend the streak, so a mis-press would
+    // edit the wearer's history. A zero-second brush is not recorded, and the
+    // faces and streak ignore any such line an older build left behind.
+    const uint32_t elapsedSec = mTimer.elapsedMs() / 1000u;
+    if (elapsedSec == 0u)
     {
         mRecorded = true;
         LOG_INFO("session: nothing brushed; not recorded\n");
@@ -462,7 +465,7 @@ void Service::recordSession()
 
     brush::SessionRecord rec;
     rec.startedAt     = mStartedAt;
-    rec.elapsedSec    = static_cast<uint16_t>(mTimer.elapsedMs() / 1000u);
+    rec.elapsedSec    = static_cast<uint16_t>(elapsedSec);
     rec.quadrantsDone = mTimer.quadrantsDone();
     rec.endedEarly    = mTimer.endedEarly();
 

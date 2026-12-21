@@ -297,6 +297,25 @@ TEST(streak, a_session_at_midnight_local_lands_on_the_right_day)
     EXPECT_EQ(localAsJan31.current, 0);
 }
 
+TEST(streak, a_zero_second_session_does_not_count_as_a_brushed_day)
+{
+    // elapsedSec 0 is a session ended before a whole second was brushed; it
+    // must not fill a day in the grid or extend the run.
+    SessionRecord r[2];
+    r[0] = at(kJan31, 0u, 0u);            // today, 0 s
+    r[1] = at(kJan31 - kDaySec);          // yesterday, a real brush
+
+    const StreakView v = computeStreak(r, 2u, kJan31Day);
+    EXPECT_EQ(v.days[v.dayCount - 1u].count, 0u);   // today is still empty
+    EXPECT_EQ(v.current, 1);                         // only yesterday counts
+    EXPECT_TRUE(!v.todayFull);
+
+    // A zero-second line on its own leaves no day brushed.
+    const StreakView z = computeStreak(r, 1u, kJan31Day);
+    EXPECT_EQ(z.current, 0);
+    EXPECT_EQ(z.days[z.dayCount - 1u].count, 0u);
+}
+
 TEST(streak, civil_day_index_inverts_format_day)
 {
     // The service turns the kernel's std::tm into a day index with this, and a

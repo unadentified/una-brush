@@ -240,6 +240,35 @@ TEST(faces, todays_evening_is_the_same_bit_in_the_row_and_in_the_grid)
     EXPECT_EQ((m.weekMask >> (2u * last + 1u)) & 0x1u, 0u);
 }
 
+TEST(faces, a_zero_second_session_is_not_a_brush)
+{
+    // A session ended in its first second records elapsedSec 0. The faces and
+    // the streak must ignore it: it never ticks today's half-day, never sets a
+    // week-mask bit, and never extends the streak or claims to be the last
+    // brush. An older build could still have written such a line to the store.
+    SessionRecord r[2];
+    r[0] = at(kJan31);                    // today, but zero seconds
+    r[0].elapsedSec    = 0u;
+    r[0].quadrantsDone = 0u;
+    r[0].endedEarly    = true;
+    r[1] = at(kJan31 - kDay);             // yesterday, a real 120 s brush
+
+    const FacesView mixed = buildFacesView(r, 2u, kJan31, 0);
+    EXPECT_EQ(mixed.todayTicks, 0);
+    EXPECT_EQ(mixed.weekMask, bit(12u, true));
+    EXPECT_EQ(mixed.streak, 1);           // yesterday's run only, not extended
+    EXPECT_EQ(mixed.lastDayAge, 1);       // the zero-second line is not the last brush
+    EXPECT_EQ(mixed.lastHour, 12);
+    EXPECT_EQ(mixed.lastMinute, 0);
+
+    // With the zero-second record alone, nothing has been brushed at all.
+    const FacesView onlyZero = buildFacesView(r, 1u, kJan31, 0);
+    EXPECT_EQ(onlyZero.todayTicks, 0);
+    EXPECT_EQ(onlyZero.weekMask, 0u);
+    EXPECT_EQ(onlyZero.streak, 0);
+    EXPECT_EQ(onlyZero.lastDayAge, kLastDayAgeNone);
+}
+
 TEST(faces, a_future_session_is_not_drawn_as_today)
 {
     // Clock skew: a session dated tomorrow must not fill today's bits. It is

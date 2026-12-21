@@ -63,6 +63,10 @@ FacesView buildFacesView(const SessionRecord* newestFirst, uint16_t n,
     for (uint16_t i = 0u; i < n && newestFirst != nullptr; ++i)
     {
         const SessionRecord& rec = newestFirst[i];
+        if (rec.elapsedSec == 0u)
+        {
+            continue;   // a zero-second session is not a brush
+        }
         const uint32_t day = localDayIndex(rec.startedAt, offsetMinutes);
         if (day < first || day > today)
         {
@@ -87,13 +91,20 @@ FacesView buildFacesView(const SessionRecord* newestFirst, uint16_t n,
     // The literal rule, unchanged: a day with no session yet leaves it at 0.
     view.streak = computeStreak(newestFirst, n, today, kFacesDays, offsetMinutes).current;
 
-    if (newestFirst == nullptr || n == 0u)
+    // The newest record that is an actual brush: a zero-second line (written by
+    // an older build before the guard) is not something the wearer brushed.
+    uint16_t lastIdx = 0u;
+    while (newestFirst != nullptr && lastIdx < n && newestFirst[lastIdx].elapsedSec == 0u)
+    {
+        ++lastIdx;
+    }
+    if (newestFirst == nullptr || lastIdx >= n)
     {
         view.lastDayAge = kLastDayAgeNone;
         return view;
     }
 
-    const SessionRecord& last = newestFirst[0];
+    const SessionRecord& last = newestFirst[lastIdx];
     const uint32_t       minuteOfDay = localMinuteOfDay(last.startedAt, offsetMinutes);
     view.lastHour   = static_cast<uint8_t>(minuteOfDay / 60u);
     view.lastMinute = static_cast<uint8_t>(minuteOfDay % 60u);
