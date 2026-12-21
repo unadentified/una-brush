@@ -1,0 +1,352 @@
+{
+  "iteration": 1,
+  "decision": "accept",
+  "stop_reason": "",
+  "model": "gemini-3-flash-preview",
+  "timestamp": "2026-12-22T00:36:57+0100",
+  "strategy": "judge=gemini-3-flash-preview via respan gateway; implementer=unawatch deepseek; weights frozen",
+  "hard_ok": true,
+  "hard_problems": [],
+  "frames": [
+    {
+      "frame": ".sim-out/boot/boot.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 3476,
+      "rmax": 107.1,
+      "ink_bbox": [
+        17,
+        225,
+        17,
+        222
+      ],
+      "designcheck_fails": []
+    },
+    {
+      "frame": ".sim-out/boot/r2.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 3738,
+      "rmax": 107.1,
+      "ink_bbox": [
+        17,
+        225,
+        17,
+        222
+      ],
+      "designcheck_fails": []
+    },
+    {
+      "frame": ".sim-out/early-end/prep.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 0,
+      "rmax": 94.6,
+      "ink_bbox": [
+        25,
+        214,
+        25,
+        214
+      ],
+      "designcheck_fails": []
+    },
+    {
+      "frame": ".sim-out/early-end/running.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 3660,
+      "rmax": 107.1,
+      "ink_bbox": [
+        17,
+        225,
+        17,
+        222
+      ],
+      "designcheck_fails": []
+    },
+    {
+      "frame": ".sim-out/early-end/summary.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 3476,
+      "rmax": 107.1,
+      "ink_bbox": [
+        17,
+        225,
+        17,
+        222
+      ],
+      "designcheck_fails": []
+    },
+    {
+      "frame": ".sim-out/face-walk/menu.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 0,
+      "rmax": 73.6,
+      "ink_bbox": [
+        50,
+        188,
+        69,
+        178
+      ],
+      "designcheck_fails": []
+    },
+    {
+      "frame": ".sim-out/face-walk/menu_after.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 0,
+      "rmax": 73.6,
+      "ink_bbox": [
+        50,
+        188,
+        69,
+        178
+      ],
+      "designcheck_fails": []
+    },
+    {
+      "frame": ".sim-out/face-walk/summary.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 3678,
+      "rmax": 107.1,
+      "ink_bbox": [
+        17,
+        225,
+        17,
+        222
+      ],
+      "designcheck_fails": []
+    },
+    {
+      "frame": ".sim-out/face-walk/timer.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 3671,
+      "rmax": 107.1,
+      "ink_bbox": [
+        17,
+        225,
+        17,
+        222
+      ],
+      "designcheck_fails": []
+    },
+    {
+      "frame": ".sim-out/face-walk/timer_back.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 3869,
+      "rmax": 107.1,
+      "ink_bbox": [
+        17,
+        225,
+        17,
+        222
+      ],
+      "designcheck_fails": []
+    },
+    {
+      "frame": ".sim-out/face-walk/today.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 2,
+      "rmax": 96.5,
+      "ink_bbox": [
+        45,
+        194,
+        30,
+        186
+      ],
+      "designcheck_fails": []
+    },
+    {
+      "frame": ".sim-out/face-walk/week.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 2,
+      "rmax": 96.5,
+      "ink_bbox": [
+        71,
+        167,
+        30,
+        198
+      ],
+      "designcheck_fails": []
+    },
+    {
+      "frame": ".sim-out/face-walk/week_before.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 0,
+      "rmax": 91.2,
+      "ink_bbox": [
+        71,
+        167,
+        40,
+        198
+      ],
+      "designcheck_fails": []
+    },
+    {
+      "frame": ".sim-out/first-run/tut_page1.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 0,
+      "rmax": 89.3,
+      "ink_bbox": [
+        41,
+        198,
+        57,
+        190
+      ],
+      "designcheck_fails": []
+    },
+    {
+      "frame": ".sim-out/first-run/tutorial.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 0,
+      "rmax": 92.8,
+      "ink_bbox": [
+        37,
+        200,
+        56,
+        190
+      ],
+      "designcheck_fails": []
+    },
+    {
+      "frame": ".sim-out/full-session/summary.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 4322,
+      "rmax": 107.1,
+      "ink_bbox": [
+        17,
+        225,
+        17,
+        222
+      ],
+      "designcheck_fails": []
+    },
+    {
+      "frame": ".sim-out/full-session/today_after.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 2,
+      "rmax": 96.5,
+      "ink_bbox": [
+        45,
+        194,
+        30,
+        186
+      ],
+      "designcheck_fails": []
+    },
+    {
+      "frame": ".sim-out/full-session/today_empty.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 2,
+      "rmax": 96.5,
+      "ink_bbox": [
+        45,
+        194,
+        30,
+        190
+      ],
+      "designcheck_fails": []
+    },
+    {
+      "frame": ".sim-out/leave/hold.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 3979,
+      "rmax": 107.1,
+      "ink_bbox": [
+        17,
+        225,
+        17,
+        222
+      ],
+      "designcheck_fails": []
+    },
+    {
+      "frame": ".sim-out/pause-resume/paused.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 3669,
+      "rmax": 107.1,
+      "ink_bbox": [
+        17,
+        225,
+        17,
+        222
+      ],
+      "designcheck_fails": []
+    },
+    {
+      "frame": ".sim-out/pause-resume/summary.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 3476,
+      "rmax": 107.1,
+      "ink_bbox": [
+        17,
+        225,
+        17,
+        222
+      ],
+      "designcheck_fails": []
+    },
+    {
+      "frame": ".sim-out/streak-week/summary.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 3476,
+      "rmax": 107.1,
+      "ink_bbox": [
+        17,
+        225,
+        17,
+        222
+      ],
+      "designcheck_fails": []
+    },
+    {
+      "frame": ".sim-out/streak-week/today_before.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 2,
+      "rmax": 96.5,
+      "ink_bbox": [
+        45,
+        194,
+        30,
+        190
+      ],
+      "designcheck_fails": []
+    },
+    {
+      "frame": ".sim-out/streak-week/week_before.png",
+      "under_bezel_px": 0,
+      "rim_band_px": 2,
+      "rmax": 96.5,
+      "ink_bbox": [
+        71,
+        167,
+        30,
+        198
+      ],
+      "designcheck_fails": []
+    }
+  ],
+  "scores": {
+    "legibility": 5,
+    "states": 5,
+    "flow": 5,
+    "consistency": 5,
+    "likability": 5
+  },
+  "weights": {
+    "legibility": 0.2,
+    "states": 0.2,
+    "flow": 0.2,
+    "consistency": 0.15,
+    "likability": 0.25
+  },
+  "weighted": 5.0,
+  "confidence": 1.0,
+  "judge_verdict": "accept",
+  "intent_match": true,
+  "top_issues": [],
+  "reason": "The iteration perfectly addresses previous affordance issues by removing the action arc from inert faces and the prep state. The state management for zero-second sessions and the updated tutorial ensure the app is honest and easy to learn.",
+  "usage": {
+    "prompt_tokens": 31584,
+    "completion_tokens": 1165,
+    "total_tokens": 32749,
+    "completion_tokens_details": {
+      "reasoning_tokens": 1027
+    }
+  }
+}
