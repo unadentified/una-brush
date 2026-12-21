@@ -93,8 +93,9 @@ constexpr uint32_t kDialEdge = 0x004040;   ///< the spent ring, the plate's rim
 constexpr uint32_t kInk      = 0x00C0C0;   ///< live: finished zones, marks
 constexpr uint32_t kMist     = 0x80C0C0;   ///< secondary ink: names, hints
 constexpr uint32_t kOpen     = 0x808080;   ///< grey: an unfinished mark
-/// Amber is the ACTION and nothing else: the arc over SELECT does exactly what
-/// that button does, so the colour never means "good" or "live", only "press".
+/// Amber is the ACTION and nothing else: the arc over SELECT and the exit
+/// hold ring draw exactly what the held button does, so the colour never means
+/// "good" or "live", only "pressing".
 constexpr uint32_t kAmber    = 0xC08000;   ///< C0 80 00, 6.3:1 on black
 constexpr uint32_t kDone     = 0x00C000;   ///< the check at the end, 8.5:1
 
@@ -337,6 +338,9 @@ MainScreen::MainScreen(Model& model)
     buildToday();
     buildWeek();
     buildMenu();
+    // Last, so it is above every face and the first-run pages: a hold has to
+    // be visible wherever the wearer happens to be when they leave.
+    buildHold();
 
     mModel.bind(this);
     redraw();
@@ -539,6 +543,21 @@ void MainScreen::buildMenu()
                              LV_TEXT_ALIGN_CENTER, kMist);
 }
 
+void MainScreen::buildHold()
+{
+    // The exit hold ring, the workout app's hold indicator re-expressed as an
+    // lv_arc. Same centre line and stroke as the Timer ring (r100, w6): the
+    // 97..103 band is the one place on the glass where a ring costs no text,
+    // and the hold can start on any face. Hidden at build: BACK being up is
+    // the ordinary state, and a dim circle is not part of any face.
+    mHoldTrack = Draw::arc(mRoot, kCx, kCy, kRingRadius, kRingWidth, 0, 360,
+                           kDialEdge, false);
+    mHoldFill  = Draw::arc(mRoot, kCx, kCy, kRingRadius, kRingWidth, 0, 0,
+                           kAmber, true);
+    Draw::setHidden(mHoldTrack, true);
+    Draw::setHidden(mHoldFill, true);
+}
+
 // --- Visibility ------------------------------------------------------------
 
 void MainScreen::showTutorial(bool show)
@@ -656,6 +675,7 @@ void MainScreen::redraw()
         showWeek(false);
         showMenu(false);
         drawTutorial();
+        drawHold();
 
         char line[48];
         std::snprintf(line, sizeof line, "face Tutorial page %u",
@@ -677,6 +697,10 @@ void MainScreen::redraw()
         case Model::Face::Menu: drawMenu(); break;
         default: break;
     }
+
+    // Above whichever face was just drawn: BACK is the exit gesture on all of
+    // them, so the hold indicator belongs to none of them.
+    drawHold();
 }
 
 void MainScreen::drawPager()
@@ -700,6 +724,27 @@ void MainScreen::drawPager()
     }
     Draw::setHidden(mChevronUp, busy);
     Draw::setHidden(mChevronDown, busy);
+}
+
+void MainScreen::drawHold()
+{
+    const int32_t held = mModel.exitHoldMs();
+    if (held < 0)
+    {
+        Draw::setHidden(mHoldTrack, true);
+        Draw::setHidden(mHoldFill, true);
+        return;
+    }
+
+    // A full dim ring is the track, and the amber span grows clockwise from
+    // twelve o'clock: the ring is full at kLongPressMs, which is the release
+    // that exits. Length and position carry the progress - the colour is only
+    // "this is the action", never "nearly there". 10 Hz gives about six steps
+    // over the hold, so the span is chunky and that is the glass's limit.
+    const int32_t span = static_cast<int32_t>(
+        (static_cast<uint32_t>(held) * 360u) / Model::kLongPressMs);
+    Draw::setHidden(mHoldTrack, false);
+    setSpan(mHoldFill, 0, span);
 }
 
 void MainScreen::drawTimer()

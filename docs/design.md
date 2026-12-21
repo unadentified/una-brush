@@ -38,15 +38,19 @@ Every channel is one of `00 / 40 / 80 / C0`. Nothing else survives to the displa
 
 - The countdown digits (size), the quadrant name (position), the ring's filled span (length and
   position, not hue), the tick beside each row (filled vs hollow-brightness), the pager's active
-  dot (size and brightness).
+  dot (size and brightness), and the hold-to-exit arc (length and position on the ring).
 - Paused is `R1 resume` in the legend and a ring that has stopped; the gold is reinforcement.
+- Exiting is `BACK` still down and an amber arc sweeping the ring over a dim track: the arc is
+  how much of the 600 ms hold is done, the track how much is left. It clears on release unless
+  the hold completed, and the release is what leaves the app.
 
 ## Layout notes that are load-bearing
 
 - The dial plate is r95, its face r86, the graduations sit at r86..r91, and the ring runs at
   r97..r103. All text stays inside r96 — `app/Tests/Sim/check-circles.py` is the authority.
 - The pager is created **after** the Timer face, because LVGL stacks in creation order and the
-  dial is a 190 px plate that would otherwise cover it.
+  dial is a 190 px plate that would otherwise cover it. The exit hold ring is created **last**
+  so it paints above every face, including the tutorial and the pager.
 - The countdown is drawn twice: the same string 4 px lower in the rim colour, then in primary
   text. A hard bevel, four pixels of it, reads as depth; a blur would cost a frame budget the
   M33 does not have.

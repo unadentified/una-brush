@@ -45,6 +45,9 @@ no claim to detect technique or coverage.
   the next press resumes.
 - **An early end that stays honest.** A short press on `BACK` ends a session before the two
   minutes are up and the summary says `Ended early`, with no check mark.
+- **A hold to leave that shows its count.** Holding `BACK` for 600 ms exits the app, and the
+  ring fills clockwise as the hold runs: the arc is how much of the hold is done, the dim
+  track how much is left. Let go early and the ring disappears without leaving.
 - **A done summary.** The Timer face shows the elapsed time, the streak in the same words
   the Today face uses, and a green check only for a full two minutes.
 - **Today and Week.** Today gives the morning and evening of the current day, the streak
@@ -61,6 +64,8 @@ no claim to detect technique or coverage.
 | **Timer**: the quadrant, the countdown and a four-segment ring; the amber action arc sits outside the ring, centred on the `SELECT` bearing. The pager is hidden while a session runs | **Today**: the two half-days as shapes, the streak, and the last brush on the watch's 24-hour clock |
 | ![Week face: AM and PM columns over seven rows from Tuesday to Monday; Saturday and Sunday carry two filled dots, Monday a dash for the morning and a dot for the evening](docs/screens/week.png) | ![Menu face: Menu, Export sessions, sessions.csv -> USB, and SELECT exports](docs/screens/menu.png) |
 | **Week**: the last seven days, today last; a filled dot is brushed, a ring missed, a dash still to come | **Menu**: export is an action on `SELECT`; after a write the destination line becomes `N sessions -> USB` |
+| ![Timer face mid-hold on BACK: the amber exit arc over a dim track fills the ring from twelve o'clock clockwise, with 2:00 still in the dial](docs/screens/hold.png) | |
+| **Exit hold**: while `BACK` is held, the ring fills from top clockwise; release before 600 ms clears it, completing the hold exits | |
 
 ### Buttons and hints
 
@@ -73,7 +78,8 @@ running or paused.
 `SELECT` is `R1`. On the Timer face it starts, pauses, resumes and clears a finished
 session. On Menu it runs the export. `BACK` is `R2`: a short press ends a session while it
 is in the get-ready count or running or paused, and does nothing when there is no session.
-A press held for 600 ms or more exits the app.
+A press held for 600 ms or more exits the app, with the ring filling for the length of the
+hold so the wearer can see it complete.
 
 ### First start
 
@@ -203,7 +209,7 @@ a successful build without an artifact.
 
 ## Tests
 
-Five host suites and six simulator scripts. The host suites need no SDK; the simulator
+Five host suites and eight simulator scripts. The host suites need no SDK; the simulator
 needs SDL2 or the `una-sim` container.
 
 ```bash
@@ -229,12 +235,12 @@ The host suites print one `Results:` line each:
 | `faces_test` | 57 | the Today and Week figures from one session list |
 | **total** | **751** | |
 
-`tools/sim-test.sh` runs six scripts: `boot`, `early-end`, `face-walk`, `full-session`,
-`pause-resume` and `streak-week`. It checks three things per script: the run exits 0, it
-wrote at least one non-empty PNG, and every `# expect:` line appears in `sim.log`. That is
-two harness checks plus the script's expect lines, 66 assertions in all. The clock is
-pinned to 2026-06-15 20:30 UTC so a run that crosses local midnight cannot fail a
-day-dependent assertion.
+`tools/sim-test.sh` runs eight scripts: `boot`, `early-end`, `face-walk`, `first-run`,
+`full-session`, `leave`, `pause-resume` and `streak-week`. It checks three things per
+script: the run exits 0, it wrote at least one non-empty PNG, and every `# expect:` line
+appears in `sim.log`. That is two harness checks plus the script's expect lines, 77
+assertions in all. The clock is pinned to 2026-06-15 20:30 UTC so a run that crosses local
+midnight cannot fail a day-dependent assertion.
 
 ## How it works
 
@@ -327,9 +333,9 @@ time, its length and how much of it was completed.
 | `app/Software/Apps/Brush-CMake/` | the arm build and `.uapp` packaging |
 | `app/Software/simulator/` | the same processes on the SDK's mock kernel, with SDL2 |
 | `app/Tests/Host/` | the five SDK-free host suites |
-| `app/Tests/Sim/` | the six simulator scripts, the fixture and the clock shim |
+| `app/Tests/Sim/` | the eight simulator scripts, the fixture and the clock shim |
 | `app/Resources/` | the app icon, in SVG and two PNG sizes |
-| `docs/screens/` | the four faces as the simulator drew them |
+| `docs/screens/` | the four faces, the tutorial and the exit-hold frame as the simulator drew them |
 | `docs/BRIEF.md` | the research and the v1 scope |
 | `docs/design.md` | the look: palette, ring and the states it carries |
 | `DEVICE.md` | the screen and input the UI is designed against |

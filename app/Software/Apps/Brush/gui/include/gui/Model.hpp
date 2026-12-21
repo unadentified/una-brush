@@ -33,7 +33,8 @@
  * synthesised click) is still a short press, which keeps the mapping total.
  *
  * A long press is not a code of its own (Button.hpp): it is measured between
- * the press and the release, and the screen owns the timing.
+ * the press and the release, and the model owns the timing; the screen draws
+ * the ring from exitHoldMs().
  ******************************************************************************
  */
 
@@ -80,6 +81,17 @@ public:
     static constexpr uint8_t kNoTutorial = 255u;
     bool    tutorialVisible() const { return mTutorialPage < 2u; }
     uint8_t tutorialPage() const { return mTutorialPage; }
+
+    /// Longest hold the exit gesture measures. Long enough that a wet hand
+    /// cannot make it by accident, short enough to feel like one gesture. A
+    /// long press is not a button code (Button.hpp): it is measured here between
+    /// press and release, and the screen draws the hold from exitHoldMs().
+    static constexpr uint32_t kLongPressMs = 600u;
+
+    /// The exit hold in flight: -1 while BACK is up, otherwise 0..kLongPressMs.
+    /// The screen's ring is the only view of it; releasing at kLongPressMs calls
+    /// exitApp() and clears the screen with it.
+    int32_t exitHoldMs() const { return mExitHoldMs; }
 
     /// One button code, as the kernel delivers it. See the control map above.
     void keyEvent(uint8_t code);
@@ -146,6 +158,11 @@ private:
 
     Face        mFace;            ///< The face in view
     bool        mExportPending;   ///< an EXPORT_CSV is in flight
+
+    /// Exit-hold progress in ms, -1 when BACK is not down. Held here rather
+    /// than derived by the screen: the press/release pair known to keyEvent()
+    /// is the one that exits, so the ring and the exit cannot disagree.
+    int32_t     mExitHoldMs;
 
     /// 0..1 while the first-run pages are up, kNoTutorial when they are not.
     uint8_t     mTutorialPage;

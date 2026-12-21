@@ -47,12 +47,14 @@ private:
     void buildToday();
     void buildWeek();
     void buildMenu();
+    void buildHold();
 
     void drawPager();
     void drawTimer();
     void drawToday();
     void drawWeek();
     void drawMenu();
+    void drawHold();
 
     /// LOG_INFO the face's drawn state, but only when the line changed: a
     /// running session redraws four times a second and the log is the test
@@ -125,6 +127,14 @@ private:
     lv_obj_t* mTutTitle;       ///< "Brush" / "Leaving"
     lv_obj_t* mTutLine[3];     ///< the three lines of the page
     lv_obj_t* mTutHint;        ///< "SELECT: next" / "SELECT: start"
+
+    // --- The exit hold ring --------------------------------------------------
+    // On the same centre line and stroke as the Timer ring (r100, w6), so its
+    // inner edge is 97 and it never covers text. Created last from the ctor so
+    // LVGL stacks it above every face and the tutorial; hidden whenever BACK
+    // is up, which is every frame but the one that leaves the app.
+    lv_obj_t* mHoldTrack;      ///< the full dim track: the hold has begun
+    lv_obj_t* mHoldFill;       ///< amber span: how much of the hold is done
 
     char     mLastLog[80];   ///< the last line logged, so a redraw can stay quiet
     uint8_t  mLastZone;      ///< the zone the last redraw saw

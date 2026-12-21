@@ -15,6 +15,13 @@
 
 # Press, hold past kLongPressMs (600), release: one gesture, not a sequence.
 2000 press R2
+
+# Mid-hold, while BACK is still down: the ring is part-filled. Amber runs
+# clockwise from twelve o'clock over a dim full track, so the arc is how much
+# of the 600 ms hold is done and the track is what is left. The exit is still
+# on the release.
+2500 screenshot hold
+
 2750 release R2
 
 # The script still needs an end marker; the app is already gone by then.

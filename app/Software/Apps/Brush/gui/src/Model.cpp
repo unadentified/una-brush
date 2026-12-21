@@ -21,14 +21,6 @@
 #define LOG_MODULE_LEVEL    LOG_LEVEL_DEBUG
 #include "SDK/UnaLogger/Logger.h"
 
-namespace
-{
-/// How long a press has to be held to mean "end early" rather than "pause".
-/// Long enough that a deliberate pause is never mistaken for an end, short
-/// enough to feel like one gesture. Button.hpp: the screen owns this timing.
-constexpr uint32_t kLongPressMs = 600u;
-}  // namespace
-
 Model::Model()
     : mScreen(nullptr)
     , mKernel(SDK::KernelProviderGUI::GetInstance().getKernel())
@@ -37,6 +29,7 @@ Model::Model()
     , mFace(Face::Timer)
     , mTutorialPage(kNoTutorial)
     , mExportPending(false)
+    , mExitHoldMs(-1)
 {
     // The port owns the kernel's lifecycle slot and forwards each event here, and
     // it is also what delivers the service's messages on the GUI thread.
@@ -175,6 +168,16 @@ void Model::keyEvent(uint8_t code)
         case Edge::Press:
             st.down    = true;
             st.pressMs = now;
+            // BACK shows the exit ring from the first frame it is down, at zero
+            // progress, so the hold is visible before the first tick measures it.
+            if (key == Key::R2)
+            {
+                mExitHoldMs = 0;
+                if (mScreen != nullptr)
+                {
+                    mScreen->redraw();
+                }
+            }
             break;
 
         case Edge::Click:
@@ -194,11 +197,25 @@ void Model::keyEvent(uint8_t code)
                 const uint32_t held = now - st.pressMs;
                 if (held >= kLongPressMs)
                 {
+                    // A completed exit hold leaves its ring full until
+                    // exitApp() takes the display down; nothing is flashed.
                     onLongPress(key);
                 }
                 else
                 {
+                    // A short press clears the exit ring whether or not the
+                    // press had any other effect; BACK with no session still
+                    // has to take its own indicator away.
+                    const bool showingHold = (key == Key::R2);
+                    if (showingHold)
+                    {
+                        mExitHoldMs = -1;
+                    }
                     onShortPress(key);
+                    if (showingHold && mScreen != nullptr)
+                    {
+                        mScreen->redraw();
+                    }
                 }
             }
             break;
@@ -311,6 +328,26 @@ void Model::onStart()
 
 void Model::onFrame()
 {
+    // 10 Hz lifecycle tick: the only clock the GUI has for measuring a hold
+    // that has not finished yet. The release edge is still the authority on
+    // whether the hold exits; this just moves the ring in between.
+    const KeyState& r2 = mKeys[static_cast<uint8_t>(Key::R2)];
+    int32_t held = -1;
+    if (r2.down)
+    {
+        const uint32_t elapsed = mKernel.sys.getTimeMs() - r2.pressMs;
+        held = (elapsed >= kLongPressMs) ? static_cast<int32_t>(kLongPressMs)
+                                         : static_cast<int32_t>(elapsed);
+    }
+    if (held == mExitHoldMs)
+    {
+        return;
+    }
+    mExitHoldMs = held;
+    if (mScreen != nullptr)
+    {
+        mScreen->redraw();
+    }
 }
 
 void Model::onResume()
