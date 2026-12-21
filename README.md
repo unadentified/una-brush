@@ -15,7 +15,7 @@ no claim to detect technique or coverage.
 | Faces | four: Timer, Today, Week, Menu |
 | Record | one JSON line per session, the newest 400 kept; CSV on demand |
 | Manifest | version 0.3.4, app id `30D5235602AC2DAF`, kernel 1.4.0 or newer |
-| Counts checked | 2026-12-18: 751 host assertions, 66 simulator assertions |
+| Counts checked | 2026-12-21: 766 host assertions, 77 simulator assertions |
 
 <details>
 <summary>Contents</summary>
@@ -40,9 +40,11 @@ no claim to detect technique or coverage.
 
 - **The two minutes, split four ways.** The timer names the quadrant being brushed and
   pulses the wrist when the next one starts. A three-second `Ready` count runs before the
-  clock, so the press that starts a session is not also the instant brushing starts.
-- **Pause and resume.** A press on `SELECT` pauses; the paused stretch is not counted, and
-  the next press resumes.
+  clock, so the press that starts a session is not also the instant brushing starts. The
+  ring and the amber action arc stay hidden through that count: nothing is being measured
+  yet, and `SELECT` does nothing until the clock starts.
+- **Pause and resume.** On the Timer face, a press on `SELECT` pauses; the paused stretch
+  is not counted, and the next press resumes.
 - **An early end that stays honest.** A short press on `BACK` ends a session before the two
   minutes are up and the summary says `Ended early`, with no check mark.
 - **A hold to leave that shows its count.** Holding `BACK` for 600 ms exits the app, and the
@@ -76,7 +78,9 @@ left-hand buttons move between faces. The pager is hidden while the timer is cou
 running or paused.
 
 `SELECT` is `R1`. On the Timer face it starts, pauses, resumes and clears a finished
-session. On Menu it runs the export. `BACK` is `R2`: a short press ends a session while it
+session. On Today and Week it does nothing: those faces show no action to press, and a
+stray press on history must not start a session. On Menu it runs the export. `BACK` is
+`R2`: a short press ends a session while it
 is in the get-ready count or running or paused, and does nothing when there is no session.
 A press held for 600 ms or more exits the app, with the ring filling for the length of the
 hold so the wearer can see it complete.
@@ -84,8 +88,9 @@ hold so the wearer can see it complete.
 ### First start
 
 The first time the app runs it opens on two pages instead of the timer: what the two
-minutes are, and what the four buttons do - `BACK` ends a session, a hold on `BACK` leaves
-the app, `L1`/`L2` change the face. `SELECT` walks the pages and `BACK` skips them; neither
+minutes are, and what the buttons do - `SELECT` starts a session on the Timer face, `BACK`
+ends a session, a hold on `BACK` leaves the app, `L1`/`L2` change the face. `SELECT` walks
+the pages and `BACK` skips them; neither
 starts a session. The pages are written to `tutorial.seen` in the app's own folder the
 moment they are finished, so they appear once and never again. They exist because the
 gesture that leaves the app is a hold, and a hold is the one thing a stranger cannot guess.
@@ -96,9 +101,11 @@ The case is the label: it moulds `SELECT` and `BACK`, so the faces print no butt
 their own. The Timer face marks `SELECT` with the amber arc instead of naming it - the arc is
 centred on the bearing the case moulds the word at, measured off the simulator's housing skin
 at 59 degrees clockwise of twelve - and says what the session is doing in the dial: `Ready`,
-`PAUSED`, `Done` or `Ended early`. Menu is the one exception, printing `SELECT exports`,
-because export has no other affordance. Today and Week print no hint; their pager is the
-whole instruction.
+`PAUSED`, `Done` or `Ended early`. The arc means "`SELECT` acts now", so it is hidden during
+the `Ready` count, when `SELECT` is inert, and appears once the clock starts. Menu is the one
+exception to the no-words rule, printing `SELECT exports`, because export has no other
+affordance. Today and Week print no hint and carry no action arc; they are history faces,
+`SELECT` does nothing there, and their pager is the whole instruction.
 
 ## Install
 
@@ -230,10 +237,10 @@ The host suites print one `Results:` line each:
 |---|---|---|
 | `timer_test` | 103 | the state machine, the quadrant boundaries, pause and early end |
 | `session_test` | 475 | the JSONL parse, append and the 400-record window |
-| `streak_test` | 66 | civil days, the 14-day grid and the streak |
+| `streak_test` | 71 | civil days, the 14-day grid, the streak and zero-second records |
 | `csv_test` | 50 | the header, row order, quoting and a failed sink |
-| `faces_test` | 57 | the Today and Week figures from one session list |
-| **total** | **751** | |
+| `faces_test` | 67 | the Today and Week figures from one session list, zero-second records included |
+| **total** | **766** | |
 
 `tools/sim-test.sh` runs eight scripts: `boot`, `early-end`, `face-walk`, `first-run`,
 `full-session`, `leave`, `pause-resume` and `streak-week`. It checks three things per
@@ -281,8 +288,11 @@ A finished session is one JSON object per line in `sessions.jsonl`, oldest first
 ```
 
 The store keeps the newest 400 lines. A line cut short by a power loss is skipped on the
-next read and the surviving lines still count. A session ended during the get-ready count
-records nothing, because a mis-press must not tick a day or extend a streak.
+next read and the surviving lines still count. A session ended during the get-ready count,
+or ended inside its first second with 0 seconds elapsed, records nothing, because a
+mis-press must not tick a day or extend a streak. The faces and the streak also ignore any
+zero-second record an older build may have written, so such a line changes no figure even
+if it is already in the store.
 
 The Menu face's export writes the same list as CSV to
 `../SharedData/sessions.csv`, with the header
@@ -364,8 +374,8 @@ grep -n 'constexpr SDK::MessageType::Type' app/Software/Libs/Header/Messages.hpp
 grep -n 'enum class Face' -A 7 app/Software/Apps/Brush/gui/include/gui/Model.hpp
 ```
 
-Command 1 prints `751 assertions`; the individual `Results:` lines are 103, 475, 66, 50
-and 57. Command 2 prints `SIM TESTS OK (6 scripts, 66 assertions)`. Command 3 prints four
+Command 1 prints `766 assertions`; the individual `Results:` lines are 103, 475, 71, 50
+and 67. Command 2 prints `SIM TESTS OK (8 scripts, 77 assertions)`. Command 3 prints four
 lines, each `PNG image data, 240 x 240`. Command 4 prints `REQUEST_STATE` at `0x00000001`,
 `TAP` at `0x00000002`, `LONG_PRESS` at `0x00000003`, `EXPORT_CSV` at `0x00000004` and
 `STATE` at `0x00000010`. Command 5 prints `Timer`, `Today`, `Week`, `Menu` and `Count`.

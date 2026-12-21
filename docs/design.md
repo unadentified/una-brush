@@ -57,9 +57,14 @@ Every channel is one of `00 / 40 / 80 / C0`. Nothing else survives to the displa
 
 ## State table
 
-- **Idle** — `Brush`, `2:00`, empty ring, `R1 start`, and the `L2 menu` hint on the bottom line.
+- **Idle** — `Brush`, `2:00`, empty ring, the amber action arc on the `SELECT` bearing, and the pager.
 - **Running** — quadrant name in secondary ink, countdown counting down, finished quadrants live
-  cyan, current quadrant filling in primary text, `R1 pause`.
-- **Paused** — the current quadrant's arc turns gold and stops; the name stays; `R1 resume`.
+  cyan, current quadrant filling in primary text, action arc on the `SELECT` bearing.
+- **Paused** — the current quadrant's arc turns gold and stops; the name stays; action arc stays.
 - **Finished** — four live-cyan quadrants, `Full session` (or `Ended early` in gold), elapsed
-  time in the countdown's place, `4/4 - R1 clear`.
+  time in the countdown's place, action arc on the `SELECT` bearing to clear it.
+
+As built, the action arc means "`SELECT` acts on this face now": it is drawn only on the Timer
+face and hidden during the three-second `Ready` count, when `SELECT` is inert and the ring is
+hidden too. Today and Week are history faces: they carry no action arc, no hint, and `SELECT`
+does nothing there; Menu prints `SELECT exports` because export has no other mark.

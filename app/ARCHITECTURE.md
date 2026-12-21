@@ -27,7 +27,7 @@ Message ids live in `Libs/Header/Messages.hpp`:
 | Id | Name | Direction | Meaning |
 |---|---|---|---|
 | `0x00000001` | `REQUEST_STATE` | GUI to service | send the current snapshot |
-| `0x00000002` | `TAP` | GUI to service | start, pause, resume, or clear a finished session |
+| `0x00000002` | `TAP` | GUI to service | start, pause, resume, or clear a finished session; sent only from the Timer face |
 | `0x00000003` | `LONG_PRESS` | GUI to service | end the session early |
 | `0x00000004` | `EXPORT_CSV` | GUI to service | write `sessions.csv` and report back |
 | `0x00000010` | `STATE` | service to GUI | the snapshot every face draws |
@@ -44,7 +44,7 @@ make two figures on the same face disagree.
 ## The layers
 
 `Libs/` is the portable core: no LVGL, no SDK GUI, no screen. It builds and runs on the
-host, which is what makes the engine testable: 751 assertions without a watch.
+host, which is what makes the engine testable: 766 assertions without a watch.
 
 | File | What it owns |
 |---|---|
@@ -110,8 +110,10 @@ other transition, so an idle or finished face stays quiet. It also owns the outp
 - the backlight held at 60 per cent while a session runs, handed back to the kernel's
   five-second idle timeout when it pauses or ends.
 
-A session ended during the get-ready count has 0 ms elapsed and is not written: with
-nothing brushed the row would still tick today's half-day and extend the streak.
+A session ended during the get-ready count has 0 ms elapsed, and a session ended inside its
+first second has 0 seconds elapsed: neither is written, because with nothing brushed the row
+would still tick today's half-day and extend the streak. `Faces` and `Streak` also skip any
+zero-second record already in the store, so an older build's line changes no figure.
 
 ## The record and the export
 
@@ -139,12 +141,16 @@ latched in `State` until the next export.
 
 The GUI has four: `Timer`, `Today`, `Week` and `Menu`, in that order, with `Count` as the
 wrap modulus. `L1` and `L2` walk them and the session keeps running while another face is on
-the glass, because the timer lives in the service.
+the glass, because the timer lives in the service. `SELECT` reaches the service as `TAP` only
+from Timer and as `EXPORT_CSV` only from Menu; Today and Week have no `SELECT` action of
+their own, though a running session can still be ended with `BACK` from any face.
 
 - **Timer** draws the quadrant name, the `M:SS` countdown in the 72 px face, a ring of four
   90-degree segments at radius 100, the amber action arc at radius 105 centred on the
-  `SELECT` bearing, and the zone banner for 1.5 s after a change. It prints no button words:
-  the case is already labelled, and the dial says what the session is doing instead.
+  `SELECT` bearing, and the zone banner for 1.5 s after a change. The action arc is hidden
+  during `Prep`, when `SELECT` is inert, and the ring is hidden too because no brush time
+  has been measured yet. It prints no button words: the case is already labelled, and the
+  dial says what the session is doing instead.
 - **Today** draws Morning and Evening with a check or a hollow ring, the streak, and one
   state line: `Last brush HH:MM`, `Yesterday HH:MM` or `No brushes yet`.
 - **Week** draws the last seven days, today last, two marks a day. A filled dot is brushed,
@@ -166,8 +172,8 @@ session is in `Prep`, `Running` or `Paused`.
 
 | Layer | Command | What it proves |
 |---|---|---|
-| Portable core | `bash tools/test-all.sh` | timer, sessions, days, CSV and faces: 751 assertions |
-| Simulator | `bash tools/sim-test.sh` | six scripted sessions, 66 assertions, screenshots refreshed |
+| Portable core | `bash tools/test-all.sh` | timer, sessions, days, CSV and faces: 766 assertions |
+| Simulator | `bash tools/sim-test.sh` | eight scripted sessions, 77 assertions, screenshots refreshed |
 | Geometry | `python3 app/Tests/Sim/check-circles.py docs/screens/*.png` | every text band inside radius 96, no ink beyond 108 |
 | Watch package | `UNA_SDK=... bash tools/build-all.sh` | the arm service and GUI link, and a `.uapp` is produced |
 
