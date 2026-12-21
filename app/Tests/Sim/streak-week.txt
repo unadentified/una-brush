@@ -24,21 +24,28 @@
 2700 click L2
 3700 screenshot week_before
 
-# Start a session and stop it at once: the point is the RECORD, not the two
-# minutes. BACK is a short R2 - a hold would leave the app.
-4500 press R1
-4600 release R1
-9000 press R2
-9100 release R2
+# Start a session and stop it early: the point is the RECORD, not the two
+# minutes. SELECT acts on the Timer face only (Week is read-only history),
+# so walk Week -> Menu -> Timer, start there, then come back to Week while
+# the session runs (Timer -> Today -> Week). BACK is a short R2 - a hold
+# would leave the app.
+4100 click L2
+4700 click L2
+5100 press R1
+5200 release R1
+5600 click L2
+6200 click L2
+10600 press R2
+10700 release R2
 
-# The face in view is still Week, so its redraw after the snapshot IS the
+# The face in view is back on Week, so its redraw after the snapshot IS the
 # "after" frame: same grid, today's evening now a dot.
-10000 screenshot week_after
+11700 screenshot week_after
 
 # Week -> Menu -> Timer (the summary) -> Today.
-10600 click L2
-11300 click L2
-12200 screenshot summary
+12300 click L2
 13000 click L2
-13900 screenshot today_after
-14600 exit
+13900 screenshot summary
+14700 click L2
+15600 screenshot today_after
+16300 exit

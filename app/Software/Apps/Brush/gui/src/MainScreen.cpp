@@ -573,10 +573,10 @@ void MainScreen::showTutorial(bool show)
 
 void MainScreen::drawTutorial()
 {
-    static const char* const kTitles[2] = {"Brush", "Leaving"};
+    static const char* const kTitles[2] = {"Brush", "Buttons"};
     static const char* const kLines[2][3] = {
         {"Two minutes", "Four zones", "A buzz at each change"},
-        {"BACK ends a session", "Hold BACK to leave", "Left keys: change face"},
+        {"SELECT starts on Timer", "BACK ends, hold exits", "Left keys: change face"},
     };
     static const char* const kHints[2] = {"SELECT: next", "SELECT: done"};
 
@@ -763,9 +763,20 @@ void MainScreen::drawTimer()
     // Finished zones are full segments in the accent; the zone being brushed
     // fills in proportion to the time spent inside it; the zones still to come
     // stay on the dim track.
+    //
+    // The ring measures the two minutes of brushing, so it is hidden while
+    // `Ready` counts: the clock has not started, and a dim empty dial beside a
+    // countdown would read as zero progress at a time nothing is being measured.
     for (uint8_t k = 0; k < 4; ++k)
     {
         const int32_t start = kArcStart[k];
+        if (prep)
+        {
+            Draw::setHidden(mRingTrack[k], true);
+            setSpan(mRingFill[k], start, start);
+            continue;
+        }
+        Draw::setHidden(mRingTrack[k], false);
 
         // The zone being brushed is carried on the track as well as in the name:
         // a step brighter than the rest, so "where am I" needs no reading.
@@ -798,6 +809,12 @@ void MainScreen::drawTimer()
             setSpan(mRingFill[k], start, start);
         }
     }
+
+    // The amber arc is the only "SELECT acts now" mark, so it must not outlive
+    // the action: during the three-second Ready count SELECT is inert (it only
+    // serves on Timer in Idle, Running, Paused and Done), and the arc stays
+    // hidden until the clock owns the face.
+    Draw::setHidden(mActionArc, prep);
 
     // --- Upper band: the zone, the count, or what the session produced ------
     char clock[8];

@@ -11,9 +11,10 @@
  * another face is shown.
  *
  * CONTROL MAP (product decision, implemented here and nowhere else):
- *   SELECT (R1) short start / pause / resume, clear a finished session, and on
- *                     the Menu face run the export (the service's onTap does the
- *                     first four; the export is its own message)
+ *   SELECT (R1) short on the Timer face start / pause / resume / clear a finished
+ *                     session (the service's onTap does the four), and on the
+ *                     Menu face run the export (its own message). On Today and
+ *                     Week it does nothing: those faces show no action to press.
  *   BACK (R2) short   stop: end the session while Prep, Running or Paused. With
  *                     no session on the clock it does nothing - a stray press
  *                     must not close the app

@@ -249,9 +249,12 @@ void Model::onShortPress(Key key)
                 break;
             }
 
-            // SELECT. On the Menu face it is the export action; everywhere else
-            // the service owns what a tap means: start, pause, resume, and
-            // clearing a finished session.
+            // SELECT acts only where the face shows an action. Timer marks it
+            // with the amber arc: start, pause, resume, clear a finished
+            // session. Menu prints its hint and runs the export. Today and
+            // Week are read-only history and show no action, so SELECT does
+            // nothing there - a press must never start a session the glass
+            // does not advertise.
             if (mFace == Face::Menu)
             {
                 requestExport();
@@ -260,7 +263,7 @@ void Model::onShortPress(Key key)
                     mScreen->redraw();
                 }
             }
-            else
+            else if (mFace == Face::Timer)
             {
                 tap();
             }

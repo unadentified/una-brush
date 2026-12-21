@@ -9,10 +9,12 @@
 # and nothing on a first run says so: the report from the watch was "hard to
 # exit ... hold and multiple presses ... not clear in the beginning".
 #
-# Page 0 says what the app is, page 1 says what the keys do - BACK ends a
-# session, HOLD BACK leaves, L1/L2 change the face. SELECT walks the pages; the
-# last SELECT starts nothing, it only puts the timer on the glass, so a wearer
-# reading the tutorial cannot start a session by accident.
+# Page 0 says what the app is, page 1 says what the keys do - SELECT starts on
+# the Timer face (and does nothing on the history faces Today and Week), BACK
+# ends (from any face while a session runs), a hold on BACK leaves, L1/L2
+# change the face. SELECT walks the pages;
+# the last SELECT starts nothing, it only puts the timer on the glass, so a
+# wearer reading the tutorial cannot start a session by accident.
 #
 # expect: face Tutorial page 0
 # expect: face Tutorial page 1
