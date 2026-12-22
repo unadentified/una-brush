@@ -14,7 +14,7 @@ no claim to detect technique or coverage.
 | Session | 2 minutes: four quadrants of 30 seconds |
 | Faces | four: Timer, Today, Week, Menu |
 | Record | one JSON line per session, the newest 400 kept; CSV on demand |
-| Manifest | version 0.3.4, app id `30D5235602AC2DAF`, kernel 1.4.0 or newer |
+| Manifest | version 0.3.7, app id `30D5235602AC2DAF`, kernel 1.4.0 or newer |
 | Counts checked | 2026-12-21: 766 host assertions, 77 simulator assertions |
 
 <details>
